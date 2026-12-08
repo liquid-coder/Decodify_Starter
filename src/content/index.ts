@@ -5,6 +5,11 @@ import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
 import { OracleNpc } from '@/entities/OracleNpc';
 import { Walker } from '@/entities/enemies/Walker';
+import { Bug } from '@/entities/enemies/Bug';
+import { Checkpoint } from '@/entities/Checkpoint';
+import { Firewall } from '@/entities/Firewall';
+import { Packet } from '@/entities/Packet';
+import { parseFirewallTiming } from '@/utils/archiveRules';
 
 /**
  * ┌──────────────────────────────────────────────────────────────────┐
@@ -60,6 +65,31 @@ registerEntity('npc.oracle', (scene, spec) => {
 });
 
 // TODO(workshop): register your NPC here (challenge 1).
+// ---- Corrupted Archive entities (Fardeen) ------------------------------
+// Bug: patrols, then glitches and blinks up to 3 tiles toward the player.
+registerEntity('enemy.bug', (scene, spec) => {
+  const range = Number(spec.range ?? 5);
+  return new Bug(scene, spec.x, spec.y, Number.isFinite(range) ? range : 5);
+});
+
+// Firewall: timed laser. `length` tiles, `vertical`, `onMs`, `offMs`, `offsetMs`, `warnMs`.
+registerEntity('hazard.firewall', (scene, spec) => {
+  const length = Number(spec.length ?? 3);
+  return new Firewall(scene, spec.x, spec.y, {
+    ...parseFirewallTiming(spec),
+    length: Number.isFinite(length) ? length : 3,
+    vertical: spec.vertical === true,
+  });
+});
+
+// Decode Packet: lettered pickup; all packets in a level = +500 bonus.
+registerEntity('pickup.packet', (scene, spec) => {
+  return new Packet(scene, spec.x, spec.y, String(spec.letter ?? '?'));
+});
+
+// Checkpoint terminal: respawn point (keeps your Bit Flip state).
+registerEntity('checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
+
 // TODO(workshop): register your enemy here (challenge 2).
 // TODO(workshop): register your collectible here (challenge 6).
 //
