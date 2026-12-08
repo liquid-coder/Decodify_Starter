@@ -3,6 +3,7 @@ import {
   DEFAULT_FIREWALL,
   firewallPhase,
   parseFirewallTiming,
+  packetGate,
   pickBlinkTarget,
 } from '@/utils/archiveRules';
 
@@ -65,5 +66,20 @@ describe('pickBlinkTarget', () => {
     const floorUntil250 = (x: number) => x <= 150;
     expect(pickBlinkTarget(100, 400, 96, 52, floorUntil250)).toBe(148);
     expect(pickBlinkTarget(100, 400, 96, 52, () => false)).toBeNull();
+  });
+});
+
+describe('packetGate', () => {
+  it('only lets the next letter in the word be taken', () => {
+    // D-E-C-O-D-E with nothing collected yet
+    expect(packetGate(0, 0)).toBe('next');
+    expect(packetGate(1, 0)).toBe('locked');
+    expect(packetGate(5, 0)).toBe('locked');
+  });
+
+  it('moves along the word as letters are collected', () => {
+    expect(packetGate(0, 2)).toBe('done');
+    expect(packetGate(2, 2)).toBe('next');
+    expect(packetGate(3, 2)).toBe('locked');
   });
 });

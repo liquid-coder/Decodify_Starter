@@ -145,7 +145,8 @@ export class HudScene extends Phaser.Scene {
       bus.on('score:changed', () => this.refreshStats()),
       bus.on('lives:changed', () => this.refreshStats()),
       bus.on('toast', ({ text }) => this.showToast(text)),
-      bus.on('packet:collected', ({ letter }) => this.fillSlot(letter)),
+      bus.on('packet:collected', ({ count }) => this.fillSlot(count - 1)),
+      bus.on('packet:locked', () => this.flashNextSlot()),
       bus.on('bit:flipped', ({ state }) => this.onFlip(state)),
       bus.on('bit:blocked', () => this.onBlocked()),
       bus.on('level:complete', ({ levelId }) => this.onComplete(levelId)),
@@ -199,16 +200,43 @@ export class HudScene extends Phaser.Scene {
         .setAlpha(0.25);
       this.slots.push({ letter, box, text, filled: false });
     });
+    this.markNextSlot();
     return true;
   }
 
-  private fillSlot(letter: string): void {
-    const slot = this.slots.find((s) => !s.filled && s.letter === letter) ?? this.slots.find((s) => !s.filled);
-    if (!slot) return;
+  /** Packets decode in order: outline the slot for the letter to find next. */
+  private markNextSlot(): void {
+    const next = this.slots.find((s) => !s.filled);
+    if (!next) return;
+    next.box.setStrokeStyle(2, 0xffffff, 0.9);
+    next.text.setAlpha(0.9);
+  }
+
+  /** A packet was touched out of order: shake the slot the player still needs. */
+  private flashNextSlot(): void {
+    const next = this.slots.find((s) => !s.filled);
+    if (!next) return;
+    next.box.setStrokeStyle(2, 0xff4fd8, 1);
+    this.tweens.add({
+      targets: [next.box, next.text],
+      x: next.box.x + 3,
+      duration: 50,
+      yoyo: true,
+      repeat: 3,
+      onComplete: () => {
+        if (!next.filled) next.box.setStrokeStyle(2, 0xffffff, 0.9);
+      },
+    });
+  }
+
+  private fillSlot(index: number): void {
+    const slot = this.slots[index] ?? this.slots.find((s) => !s.filled);
+    if (!slot || slot.filled) return;
     slot.filled = true;
     slot.box.setFillStyle(0x34d1ff, 1).setStrokeStyle(1, 0xffffff, 0.9);
     slot.text.setColor('#0a1024').setAlpha(1);
     this.tweens.add({ targets: [slot.box, slot.text], scale: 1.6, duration: 110, yoyo: true });
+    this.markNextSlot();
 
     if (this.slots.every((s) => s.filled)) {
       // Whole word recovered: ripple across the slots.

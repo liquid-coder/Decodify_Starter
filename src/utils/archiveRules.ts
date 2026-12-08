@@ -75,3 +75,15 @@ export function pickBlinkTarget(
   }
   return null;
 }
+
+/** Where a Decode Packet stands in its level's word. */
+export type PacketGate = 'done' | 'next' | 'locked';
+
+/**
+ * Packets must be decoded in order: the packet at `index` (its position in
+ * the level's word) can only be taken once every packet before it is.
+ */
+export function packetGate(index: number, collected: number): PacketGate {
+  if (index < collected) return 'done';
+  return index === collected ? 'next' : 'locked';
+}

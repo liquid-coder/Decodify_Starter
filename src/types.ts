@@ -91,6 +91,8 @@ export interface GameEvents {
   'bit:blocked': { state: BitState };
   /** A Decode Packet letter was picked up. */
   'packet:collected': { letter: string; count: number; total: number };
+  /** The player touched a packet out of order. `need` is the letter to get first. */
+  'packet:locked': { letter: string; need: string };
   /** A checkpoint terminal became the respawn point (pixel coordinates). */
   'checkpoint:reached': { x: number; y: number };
   /** The player died (fall, hazard, or crushed). Fired before the restart. */

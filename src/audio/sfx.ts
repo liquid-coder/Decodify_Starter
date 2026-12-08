@@ -170,6 +170,7 @@ class Sfx {
     bus.on('packet:collected', ({ count, total }) => this.play(count === total ? 'decoded' : 'packet'));
     bus.on('bit:flipped', ({ state }) => this.play(state === 0 ? 'flip0' : 'flip1'));
     bus.on('bit:blocked', () => this.play('blocked'));
+    bus.on('packet:locked', () => this.play('deny'));
     bus.on('player:hurt', () => this.play('hurt'));
     bus.on('player:died', () => this.play('death'));
     bus.on('checkpoint:reached', () => this.play('checkpoint'));

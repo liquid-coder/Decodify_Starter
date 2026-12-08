@@ -64,7 +64,7 @@ Every World 2 level contains two sets of blocks: **blue 0-blocks** and **pink 1-
 | :--- | :--- | :--- |
 | **Bug** | `enemy.bug` | Crawls a patrol range. When the player is close it flickers, then **blinks up to 3 tiles toward them**. It never blinks into a pit or a wall, and never lands right on top of the player. It can be stomped. |
 | **Firewall** | `hazard.firewall` | A vertical or horizontal laser beam that cycles *off → warning flicker → on*. It burns the player and enemies while on. Timing (`onMs`, `offMs`, `offsetMs`) is set per beam in the JSON, so gates can alternate. |
-| **Decode Packet** | `pickup.packet` | A lettered collectible. Collect every letter in a level to see "ARCHIVE DECODED" and get **+500** points. The HUD shows which letters you still need. |
+| **Decode Packet** | `pickup.packet` | A lettered collectible that must be **decoded in order**: in 2-3 you take D, then E, then C, and so on. Only the next letter glows; later letters are dimmed, and touching one buzzes and tells you which letter to find first. Collect every letter to see "ARCHIVE DECODED" and get **+500** points. The HUD outlines the letter you need next. |
 | **Checkpoint** | `checkpoint` | Touch it to save your position *and your current bit state*. Losing a life sends you back here instead of to the start. |
 | **Oracle** | `npc.oracle` | An NPC that can be AI-powered. See the AI section below. |
 
