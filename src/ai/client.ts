@@ -12,7 +12,13 @@
  *   3. never await a model call inside the game loop.
  */
 
-const DEFAULT_BASE_URL = '/llm/v1';
+/**
+ * Dev (`npm run dev`): Vite's `/llm` proxy, configured by `.env.local`.
+ * Production build: the Vercel Function in `api/llm/v1/chat/completions.ts`,
+ * which holds the key server-side. Without either, calls fail fast and every
+ * AI feature falls back to its offline lines.
+ */
+const DEFAULT_BASE_URL = import.meta.env?.DEV === false ? '/api/llm/v1' : '/llm/v1';
 const DEFAULT_MODEL = 'auto';
 const REQUEST_TIMEOUT_MS = 25_000;
 

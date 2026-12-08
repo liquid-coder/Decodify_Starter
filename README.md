@@ -117,16 +117,20 @@ Three features use the optional AI client in `src/ai/client.ts`: the **Oracle** 
 - **Story Voice** never makes the story wait. The request starts when the scene opens. If the reply hasn't arrived when its line comes up, a **written line built from the same journey facts** plays instead, for example "YOU LEFT CARD 1 BEHIND. I AM KEEPING IT WARM FOR YOU." or "7 CRASHES IN BOOT SECTOR. MY CORRUPTION IS WINNING." Its tag reads **"◇ OFFLINE CACHE"**. A reply that arrives late is dropped, never shown in a later scene.
 - Every level can be started and finished with the AI gateway turned off. No AI call blocks the game.
 
-**Setup (optional):** copy `.env.example` to `.env.local` and point it at your gateway, for example a local FreeLLMAPI on `http://localhost:3001`. Any OpenAI-compatible service works. For OpenRouter:
+**Setup (optional).** The game never puts an AI key in the browser: a small server-side piece adds it.
+
+*Local (`npm run dev`):* copy `.env.example` to `.env.local`. The Vite dev proxy forwards `/llm` to the gateway and adds the key. For OpenRouter:
 
 ```bash
 FREELLMAPI_URL=https://openrouter.ai/api
 VITE_AI_BASE_URL=/llm/v1
-VITE_AI_API_KEY=<your OpenRouter key>
-VITE_AI_MODEL=<an OpenRouter model id>
+OPENROUTER_API_KEY=<your OpenRouter key>     # no VITE_ prefix: stays server-side
+VITE_AI_MODEL=nvidia/nemotron-3.5-super-vl:free
 ```
 
-No keys are stored in `src/`, and `.env.local` is git-ignored. The proxy exists only in `npm run dev`, so the deployed site always runs in offline mode.
+*Deployed on Vercel:* the production build calls the Vercel Function `api/llm/v1/chat/completions.ts`. Set `OPENROUTER_API_KEY` and `AI_MODEL` in Vercel → Settings → Environment Variables. The function is locked down: the model is fixed server-side, replies are capped at 120 tokens, and only small chat requests are accepted, so it can't be used as a general free proxy for the key. If the variables are missing or the provider is rate-limited, it returns an error and the game plays its offline lines.
+
+No keys are stored in the repository, and `.env.local` is git-ignored. With no gateway at all, every AI feature runs in offline mode.
 
 ## Starter bugs we fixed
 

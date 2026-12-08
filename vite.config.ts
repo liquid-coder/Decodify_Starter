@@ -24,6 +24,9 @@ export default defineConfig(({ mode }) => {
           target: env.FREELLMAPI_URL || 'http://localhost:3001',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/llm/, ''),
+          // OPENROUTER_API_KEY (no VITE_ prefix) is added here, server-side,
+          // so the key never reaches the browser or a build, like on Vercel.
+          headers: env.OPENROUTER_API_KEY ? { Authorization: `Bearer ${env.OPENROUTER_API_KEY}` } : undefined,
         },
       },
     },
