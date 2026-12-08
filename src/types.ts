@@ -6,7 +6,10 @@
  */
 
 /** The kinds of tile the level loader understands. */
-export type TileKind = 'solid' | 'oneway' | 'spike' | 'spring';
+export type TileKind = 'solid' | 'oneway' | 'spike' | 'spring' | 'bit0' | 'bit1';
+
+/** Which set of Bit Flip blocks is currently solid. */
+export type BitState = 0 | 1;
 
 /** A point in **tile** units (fractional values are allowed). */
 export interface TilePoint {
@@ -49,7 +52,7 @@ export interface LevelDef {
   hint?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk';
+export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'archive';
 
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
@@ -77,6 +80,18 @@ export interface GameEvents {
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };
   'tuning:changed': { key: string; value: number };
+
+  /* ---- Team contract (World 2: Corrupted Archive) — see TEAM_PLAN.md ---- */
+  /** Bit Flip toggled. `state` is the set that is now solid. */
+  'bit:flipped': { state: BitState };
+  /** A flip was refused because the player stands inside the incoming blocks. */
+  'bit:blocked': { state: BitState };
+  /** A Decode Packet letter was picked up. */
+  'packet:collected': { letter: string; count: number; total: number };
+  /** A checkpoint terminal became the respawn point (pixel coordinates). */
+  'checkpoint:reached': { x: number; y: number };
+  /** The player died (fall, hazard, or crushed). Fired before the restart. */
+  'player:died': { levelId: string; x: number; y: number };
 }
 
 /** Result handed to the ResultScene. */

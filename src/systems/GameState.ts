@@ -1,4 +1,15 @@
 import { bus } from '@/core/EventBus';
+import type { BitState } from '@/types';
+
+/** Where to respawn after a death, saved by checkpoint terminals. */
+export interface CheckpointState {
+  levelId: string;
+  /** Pixel coordinates. */
+  x: number;
+  y: number;
+  /** Bit Flip state when the checkpoint was touched, restored on respawn. */
+  bit: BitState;
+}
 
 /**
  * Run state that must survive a scene restart: lives, coins, score.
@@ -14,6 +25,8 @@ class GameState {
   /** Coins collected in the current level (saved as the level best). */
   levelCoins = 0;
   currentLevelId = '';
+  /** Active checkpoint, or null to spawn at the level start. */
+  checkpoint: CheckpointState | null = null;
 
   startRun(levelId: string): void {
     this.lives = 3;
@@ -24,6 +37,7 @@ class GameState {
 
   /** Entering a new level keeps lives/score, resets per-level counters. */
   startLevel(levelId: string): void {
+    if (this.checkpoint && this.checkpoint.levelId !== levelId) this.checkpoint = null;
     this.currentLevelId = levelId;
     this.levelCoins = 0;
   }
@@ -53,6 +67,15 @@ class GameState {
     this.score = 0;
     this.levelCoins = 0;
     this.currentLevelId = '';
+    this.checkpoint = null;
+  }
+
+  setCheckpoint(checkpoint: CheckpointState): void {
+    this.checkpoint = checkpoint;
+  }
+
+  clearCheckpoint(): void {
+    this.checkpoint = null;
   }
 }
 

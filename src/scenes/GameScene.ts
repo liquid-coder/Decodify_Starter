@@ -17,8 +17,9 @@ import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
+import { BitSwitch } from '@/systems/BitSwitch';
 import { TuningPanel } from '@/ui/TuningPanel';
-import type { LevelDef, RunResult } from '@/types';
+import type { BitState, LevelDef, RunResult } from '@/types';
 
 export interface WorldGroups {
   coins: Phaser.Physics.Arcade.Group;
@@ -31,6 +32,8 @@ export interface WorldGroups {
 
 interface GameSceneData {
   levelId?: string;
+  /** True when restarting after a death: keeps the active checkpoint. */
+  respawn?: boolean;
 }
 
 /**
@@ -49,6 +52,8 @@ export class GameScene extends Phaser.Scene {
   private finished = false;
   private dying = false;
   private tuning?: TuningPanel;
+  /** Bit Flip state machine; the LevelManager applies its state to the blocks. */
+  bitSwitch = new BitSwitch();
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -68,8 +73,12 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.dying = false;
     this.platformPrev.clear();
+    if (!data.respawn) gameState.clearCheckpoint();
     gameState.startLevel(def.id);
     input.clearTransient();
+
+    const checkpoint = gameState.checkpoint;
+    this.bitSwitch = new BitSwitch(checkpoint?.bit ?? 0);
 
     this.physics.world.gravity.y = TUNING.gravity;
 
@@ -86,9 +95,12 @@ export class GameScene extends Phaser.Scene {
     };
 
     this.level = new LevelManager(this, def);
+    this.level.bitState = this.bitSwitch.state;
     this.level.build();
 
-    const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
+    const spawn = checkpoint
+      ? { x: checkpoint.x, y: checkpoint.y }
+      : this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
 
     this.setupCamera();
@@ -124,6 +136,7 @@ export class GameScene extends Phaser.Scene {
 
     if (this.finished || this.dying) return;
 
+    if (input.consumeFlip()) this.tryBitFlip();
     this.player.update(time, delta);
     this.carryRiders();
 
@@ -144,10 +157,14 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.level.solids);
     this.physics.add.collider(this.player, this.level.oneways);
     this.physics.add.collider(this.player, this.groups.platforms);
+    this.physics.add.collider(this.player, this.level.bits[0]);
+    this.physics.add.collider(this.player, this.level.bits[1]);
 
     this.physics.add.collider(this.groups.enemies, this.level.solids);
     this.physics.add.collider(this.groups.enemies, this.level.oneways);
     this.physics.add.collider(this.groups.enemies, this.groups.platforms);
+    this.physics.add.collider(this.groups.enemies, this.level.bits[0]);
+    this.physics.add.collider(this.groups.enemies, this.level.bits[1]);
     this.physics.add.collider(this.groups.enemies, this.groups.enemies);
 
     this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
@@ -181,12 +198,83 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
+      // A manual restart is a fresh attempt: it forgets the checkpoint.
       if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
       this.tuning.toggle();
     });
+  }
+
+  /* ---------------------------------------------------------- bit flip */
+
+  /**
+   * Swap which set of 0/1 blocks is solid.
+   *
+   * Fairness rule: the flip is refused if the incoming blocks would close on
+   * the player. Enemies get no such mercy: any enemy caught inside the
+   * incoming blocks is crushed and scores as a stomp.
+   */
+  tryBitFlip(): void {
+    if (!this.level.hasBits) return;
+
+    const body = this.player.body;
+    const box = { left: body.left, top: body.top, right: body.right, bottom: body.bottom };
+    const outcome = this.bitSwitch.tryFlip(this.time.now, (incoming) =>
+      this.level.bitsOverlap(incoming, box),
+    );
+
+    if (outcome === 'cooldown') return;
+    if (outcome === 'blocked') {
+      const refused: BitState = this.bitSwitch.state === 0 ? 1 : 0;
+      this.level.pulseBits(refused);
+      this.cameras.main.shake(60, 0.002);
+      bus.emit('bit:blocked', { state: refused });
+      return;
+    }
+
+    const state = this.bitSwitch.state;
+    this.crushEnemiesIn(state);
+    this.level.applyBitState(state);
+    this.cameras.main.flash(70, ...this.flashRgb(state), false);
+    this.burst(this.player.x, this.player.y, this.level.bitColor(state), 6);
+    bus.emit('bit:flipped', { state });
+  }
+
+  private crushEnemiesIn(state: BitState): void {
+    for (const child of this.groups.enemies.getChildren()) {
+      const enemy = child as Enemy;
+      if (!enemy.alive) continue;
+      const b = enemy.body;
+      if (!this.level.bitsOverlap(state, { left: b.left, top: b.top, right: b.right, bottom: b.bottom }, 4)) {
+        continue;
+      }
+      enemy.kill();
+      gameState.addScore(enemy.points);
+      this.burst(enemy.x, enemy.y, this.level.bitColor(state), 10);
+    }
+  }
+
+  private flashRgb(state: BitState): [number, number, number] {
+    const c = this.level.bitColor(state);
+    return [(c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff];
+  }
+
+  /* -------------------------------------------------------- checkpoints */
+
+  /**
+   * Make (x, y) the respawn point for this level. Checkpoint entities call
+   * this on overlap. Returns false if it was already the active checkpoint.
+   */
+  reachCheckpoint(x: number, y: number): boolean {
+    const current = gameState.checkpoint;
+    if (current && current.levelId === this.levelDef.id && current.x === x && current.y === y) {
+      return false;
+    }
+    gameState.setCheckpoint({ levelId: this.levelDef.id, x, y, bit: this.bitSwitch.state });
+    bus.emit('checkpoint:reached', { x, y });
+    return true;
   }
 
   /* ------------------------------------------------------- interaction */
@@ -232,12 +320,13 @@ export class GameScene extends Phaser.Scene {
     if (this.dying || this.finished) return;
     this.dying = true;
 
+    bus.emit('player:died', { levelId: this.levelDef.id, x: this.player.x, y: this.player.y });
     this.player.kill();
     const alive = gameState.loseLife();
     this.cameras.main.shake(140, 0.009);
 
     this.time.delayedCall(780, () => {
-      if (alive) this.scene.restart({ levelId: this.levelDef.id });
+      if (alive) this.scene.restart({ levelId: this.levelDef.id, respawn: true });
       else this.gameOver();
     });
   }

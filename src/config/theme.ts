@@ -29,6 +29,14 @@ export const THEMES: Record<ThemeName, Theme> = {
     cloud: 0xf0b8a8,
     accent: 0xe38f5c,
   },
+  // World 2: Corrupted Archive. Placeholder colours — Sahhil owns tuning this.
+  archive: {
+    sky: 0x0a1024,
+    hillFar: 0x14224a,
+    hillNear: 0x1d3366,
+    cloud: 0x2fe39a,
+    accent: 0x34d1ff,
+  },
 };
 
 export function resolveTheme(name?: string): Theme {

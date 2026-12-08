@@ -1,14 +1,24 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { BIT_COLORS, BIT_TEX, createBitTextures } from '@/core/bitTextures';
 import { createEntity } from '@/core/Registry';
 import { TEX } from '@/core/textures';
 import { levelHeight, levelWidth, kindForChar } from '@/data/legend';
 import { Spring } from '@/entities/Spring';
 import { Spikes } from '@/entities/Spikes';
+import { isBitSolid } from '@/systems/BitSwitch';
 import { tileCenter } from '@/utils/math';
 import type { GameScene } from '@/scenes/GameScene';
 import type { Goal } from '@/entities/Goal';
-import type { LevelDef, TileKind } from '@/types';
+import type { BitState, LevelDef, TileKind } from '@/types';
+
+/** An axis-aligned box in pixels, used for crush checks. */
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
 
 /**
  * Turns a level definition into a playable world.
@@ -30,10 +40,16 @@ export class LevelManager {
 
   readonly solids: Phaser.Physics.Arcade.StaticGroup;
   readonly oneways: Phaser.Physics.Arcade.StaticGroup;
+  /** Bit Flip blocks, one static group per set. Only the active set has enabled bodies. */
+  readonly bits: Record<BitState, Phaser.Physics.Arcade.StaticGroup>;
 
   goal?: Goal;
+  /** The set of bit blocks that is currently solid. */
+  bitState: BitState = 0;
 
   private solidGrid = new Set<string>();
+  private bitGrid = new Map<string, TileKind>();
+  private bitImages: Record<BitState, Phaser.GameObjects.Image[]> = { 0: [], 1: [] };
   private spawned: Phaser.GameObjects.GameObject[] = [];
 
   constructor(
@@ -48,12 +64,16 @@ export class LevelManager {
 
     this.solids = scene.physics.add.staticGroup();
     this.oneways = scene.physics.add.staticGroup();
+    this.bits = { 0: scene.physics.add.staticGroup(), 1: scene.physics.add.staticGroup() };
+
+    createBitTextures(scene);
   }
 
   build(): void {
     this.buildTiles();
     this.buildBodies();
     this.spawnObjects();
+    this.applyBitState(this.bitState, false);
 
     this.scene.physics.world.setBounds(0, 0, this.widthPx, this.heightPx);
   }
@@ -67,7 +87,76 @@ export class LevelManager {
   isSolidAt(px: number, py: number): boolean {
     const col = Math.floor(px / this.tileSize);
     const row = Math.floor(py / this.tileSize);
-    return this.solidGrid.has(`${col},${row}`);
+    const key = `${col},${row}`;
+    if (this.solidGrid.has(key)) return true;
+    return isBitSolid(this.bitGrid.get(key) ?? null, this.bitState);
+  }
+
+  /** Does this level contain any Bit Flip blocks? */
+  get hasBits(): boolean {
+    return this.bitGrid.size > 0;
+  }
+
+  /**
+   * Make `state`'s blocks solid and the other set ghostly.
+   * Call `wouldCrush` first: this method does not protect the player.
+   */
+  applyBitState(state: BitState, animate = true): void {
+    this.bitState = state;
+    for (const bit of [0, 1] as const) {
+      const active = bit === state;
+      for (const child of this.bits[bit].getChildren()) {
+        const body = (child as Phaser.GameObjects.Rectangle).body as Phaser.Physics.Arcade.StaticBody;
+        body.enable = active;
+      }
+      for (const image of this.bitImages[bit]) {
+        this.scene.tweens.killTweensOf(image);
+        image.setDepth(active ? DEPTH.tiles : DEPTH.tiles - 1);
+        if (animate && active) {
+          image.setAlpha(1).setScale(0.82);
+          this.scene.tweens.add({ targets: image, scale: 1, duration: 140, ease: 'Back.Out' });
+        } else {
+          image.setScale(1).setAlpha(active ? 1 : 0.2);
+        }
+      }
+    }
+  }
+
+  /** Would the blocks of `state` overlap this box if they became solid? */
+  bitsOverlap(state: BitState, box: Box, inset = 2): boolean {
+    for (const child of this.bits[state].getChildren()) {
+      const rect = child as Phaser.GameObjects.Rectangle;
+      const left = rect.x - rect.width / 2;
+      const top = rect.y - rect.height / 2;
+      if (
+        box.left + inset < left + rect.width &&
+        box.right - inset > left &&
+        box.top + inset < top + rect.height &&
+        box.bottom - inset > top
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Flash the blocks of `state`, used when a flip is refused. */
+  pulseBits(state: BitState): void {
+    for (const image of this.bitImages[state]) {
+      this.scene.tweens.killTweensOf(image);
+      image.setAlpha(0.7).setTint(0xffffff);
+      this.scene.tweens.add({
+        targets: image,
+        alpha: 0.2,
+        duration: 260,
+        onComplete: () => image.clearTint(),
+      });
+    }
+  }
+
+  /** Accent colour of a bit set, for particles and HUD. */
+  bitColor(state: BitState): number {
+    return BIT_COLORS[state].hex;
   }
 
   private kindAt(x: number, y: number): TileKind | null {
@@ -104,6 +193,14 @@ export class LevelManager {
           case 'spring':
             this.spawned.push(new Spring(this.scene, px, py));
             break;
+          case 'bit0':
+          case 'bit1': {
+            const bit: BitState = kind === 'bit0' ? 0 : 1;
+            this.bitGrid.set(`${x},${y}`, kind);
+            const image = this.scene.add.image(px, py, bit === 0 ? BIT_TEX.bit0 : BIT_TEX.bit1);
+            this.bitImages[bit].push(image.setDepth(DEPTH.tiles));
+            break;
+          }
         }
       }
     }
@@ -115,12 +212,19 @@ export class LevelManager {
    */
   private buildBodies(): void {
     for (let y = 0; y < this.heightTiles; y++) {
-      this.buildRunsInRow(y, 'solid', false);
-      this.buildRunsInRow(y, 'oneway', true);
+      this.buildRunsInRow(y, 'solid', this.solids);
+      this.buildRunsInRow(y, 'oneway', this.oneways, true);
+      this.buildRunsInRow(y, 'bit0', this.bits[0]);
+      this.buildRunsInRow(y, 'bit1', this.bits[1]);
     }
   }
 
-  private buildRunsInRow(y: number, kind: TileKind, oneWay: boolean): void {
+  private buildRunsInRow(
+    y: number,
+    kind: TileKind,
+    group: Phaser.Physics.Arcade.StaticGroup,
+    oneWay = false,
+  ): void {
     let runStart = -1;
 
     const close = (endExclusive: number) => {
@@ -138,10 +242,8 @@ export class LevelManager {
         body.checkCollision.down = false;
         body.checkCollision.left = false;
         body.checkCollision.right = false;
-        this.oneways.add(rect);
-      } else {
-        this.solids.add(rect);
       }
+      group.add(rect);
       runStart = -1;
     };
 

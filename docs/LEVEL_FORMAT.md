@@ -94,6 +94,8 @@ Validation rules are enforced by `npm run validate`; see
 | `oneway` | `=`          | Solid only from above. Jump up through it. | Thin platform     |
 | `spike`  | `^`          | No collision; kills on overlap.            | Spikes            |
 | `spring` | `S`          | No collision; launches the player upward.  | Bounce pad        |
+| `bit0`   | `0`          | Solid while Bit Flip state is 0 (the start); ghost otherwise. | Bit Flip block (blue) |
+| `bit1`   | `1`          | Solid while Bit Flip state is 1 (after pressing X); ghost at start. | Bit Flip block (pink) |
 
 The character is yours to choose. `legend` is what gives it meaning, so you can
 use `X` for solid and `~` for spikes if that reads better to you.

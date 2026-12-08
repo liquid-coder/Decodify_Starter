@@ -106,8 +106,12 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
     fail('`playerStart` is outside the map');
   } else {
     const startChar = rows[Math.floor(start.y)]?.[Math.floor(start.x)] ?? '.';
-    if (kindForChar(level as LevelDef, startChar) === 'solid') {
+    const startKind = kindForChar(level as LevelDef, startChar);
+    if (startKind === 'solid') {
       fail('`playerStart` is inside a solid tile');
+    } else if (startKind === 'bit0') {
+      // Levels always begin in bit state 0, so bit0 blocks start solid.
+      fail('`playerStart` is inside a bit0 block (solid at level start)');
     }
   }
 
