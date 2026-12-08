@@ -18,6 +18,8 @@ export interface SaveData {
   unlocked: string[];
   /** Personal bests per level id. */
   best: Record<string, BestEntry>;
+  /** Fastest clear per level id, in ms. Optional so version-1 saves stay valid. */
+  times?: Record<string, number>;
 }
 
 const DEFAULT_UNLOCKED = ['1-1'];
@@ -69,6 +71,7 @@ export class SaveManager {
           ? [...new Set([...DEFAULT_UNLOCKED, ...raw.unlocked])]
           : [...DEFAULT_UNLOCKED],
       best: raw.best && typeof raw.best === 'object' ? raw.best : {},
+      times: raw.times && typeof raw.times === 'object' ? raw.times : {},
     };
   }
 
@@ -86,6 +89,7 @@ export class SaveManager {
       version: this.data.version,
       unlocked: [...this.data.unlocked],
       best: { ...this.data.best },
+      times: { ...(this.data.times ?? {}) },
     };
   }
 
@@ -122,6 +126,21 @@ export class SaveManager {
       score: Math.max(previous?.score ?? 0, entry.score),
     };
     this.persist();
+  }
+
+  /** Fastest clear time for a level, in ms. */
+  bestTime(levelId: string): number | undefined {
+    return this.data.times?.[levelId];
+  }
+
+  /** Store a clear time. Returns true if it is a new personal best. */
+  recordTime(levelId: string, ms: number): boolean {
+    if (!Number.isFinite(ms) || ms <= 0) return false;
+    const previous = this.data.times?.[levelId];
+    if (previous !== undefined && previous <= ms) return false;
+    this.data.times = { ...(this.data.times ?? {}), [levelId]: Math.round(ms) };
+    this.persist();
+    return true;
   }
 
   reset(): void {
