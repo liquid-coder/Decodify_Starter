@@ -3,6 +3,7 @@ import { Coin } from '@/entities/Coin';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
+import { OracleNpc } from '@/entities/OracleNpc';
 import { Walker } from '@/entities/enemies/Walker';
 
 /**
@@ -47,6 +48,17 @@ registerEntity('npc.keeper', (scene, spec) => {
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */
 
+// Oracle (Rahat): dialogue written from live run stats by the AI, with an
+// offline fallback built from the same stats. `lines` are optional authored
+// lines shown until the player has died at least once.
+registerEntity('npc.oracle', (scene, spec) => {
+  return new OracleNpc(scene, spec.x, spec.y, {
+    name: String(spec.name ?? 'Oracle'),
+    lines: Array.isArray(spec.lines) ? spec.lines.map(String) : [],
+    texture: typeof spec.texture === 'string' ? spec.texture : undefined,
+  });
+});
+
 // TODO(workshop): register your NPC here (challenge 1).
 // TODO(workshop): register your enemy here (challenge 2).
 // TODO(workshop): register your collectible here (challenge 6).
@@ -61,6 +73,7 @@ registerEntity('npc.keeper', (scene, spec) => {
  * A second NPC type. Copy this pattern for your own characters.
  *
  *   import { Npc } from '@/entities/Npc';
+import { OracleNpc } from '@/entities/OracleNpc';
  *
  *   registerEntity('npc.smith', (scene, spec) =>
  *     new Npc(scene, spec.x, spec.y, {

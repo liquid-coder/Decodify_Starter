@@ -37,10 +37,10 @@
   ],
   "objects": [
     {
-      "type": "npc.keeper",
+      "type": "npc.oracle",
       "x": 6,
       "y": 14,
-      "name": "Sysop",
+      "name": "Oracle",
       "lines": [
         "The archive is corrupted. Only one bit can be real at a time.",
         "Blue 0-blocks are solid now. Press X and the pink 1-blocks take over.",

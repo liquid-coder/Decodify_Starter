@@ -3,6 +3,8 @@ import { DEPTH, GAME, SCENES } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
+import { oracle } from '@/ai/oracle';
+import { runStats } from '@/ai/runStats';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
@@ -19,7 +21,7 @@ import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
 import { BitSwitch } from '@/systems/BitSwitch';
 import { TuningPanel } from '@/ui/TuningPanel';
-import type { BitState, LevelDef, RunResult } from '@/types';
+import type { BitState, DeathCause, LevelDef, RunResult } from '@/types';
 
 export interface WorldGroups {
   coins: Phaser.Physics.Arcade.Group;
@@ -29,6 +31,9 @@ export interface WorldGroups {
   hazards: Phaser.Physics.Arcade.StaticGroup;
   platforms: Phaser.Physics.Arcade.Group;
 }
+
+/** `${levelId}:${deaths}` of the last Oracle hint, so a restart does not repeat it. */
+let lastHintKey = '';
 
 interface GameSceneData {
   levelId?: string;
@@ -73,6 +78,8 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.dying = false;
     this.platformPrev.clear();
+    // Stats survive deaths and game-over retries; they reset on a new level or a clear.
+    runStats.start();
     if (!data.respawn) gameState.clearCheckpoint();
     gameState.startLevel(def.id);
     input.clearTransient();
@@ -120,6 +127,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.bindKeys();
+    this.maybeOracleHint();
 
     this.events.once('shutdown', () => {
       this.scene.stop(SCENES.HUD);
@@ -140,7 +148,7 @@ export class GameScene extends Phaser.Scene {
     this.player.update(time, delta);
     this.carryRiders();
 
-    if (this.player.y > this.level.heightPx + 120) this.killPlayer();
+    if (this.player.y > this.level.heightPx + 120) this.killPlayer('fall');
   }
 
   /* ------------------------------------------------------------- setup */
@@ -176,7 +184,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.physics.add.overlap(this.player, this.groups.hazards, () => {
-      this.killPlayer();
+      this.killPlayer('hazard');
     });
 
     this.physics.add.overlap(this.player, this.groups.springs, (_p, object) => {
@@ -261,6 +269,43 @@ export class GameScene extends Phaser.Scene {
     return [(c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff];
   }
 
+  /* ------------------------------------------------------ adaptive hint */
+
+  /**
+   * On the 2nd death in a level and every 2nd one after, the Oracle whispers a tip through the HUD
+   * toast, even in levels without an Oracle NPC. The fallback tip shows
+   * at once if the model is slow or offline; nothing here blocks play.
+   */
+  private maybeOracleHint(): void {
+    const stats = runStats.snapshot();
+    if (stats.deaths < 2 || stats.deaths % 2 !== 0) return;
+    const key = `${stats.levelId}:${stats.deaths}`;
+    if (key === lastHintKey) return;
+    lastHintKey = key;
+
+    // The HUD shows the level hint ~0.4 s after a restart, so wait until 1.2 s
+    // to avoid being overwritten. Then show the AI reply if it is in, or the
+    // deterministic tip at 3 s at the latest.
+    let reply: string[] | null = null;
+    let shown = false;
+    let ready = false;
+    const show = (lines: string[]) => {
+      if (shown || !this.scene.isActive()) return;
+      shown = true;
+      bus.emit('toast', { text: `ORACLE › ${lines.join(' ')}` });
+    };
+
+    void oracle.consult(stats, 'hint').then((result) => {
+      reply = result.lines;
+      if (ready) show(reply);
+    });
+    this.time.delayedCall(1200, () => {
+      ready = true;
+      if (reply) show(reply);
+    });
+    this.time.delayedCall(3000, () => show(oracle.instant(stats, 'hint').lines));
+  }
+
   /* -------------------------------------------------------- checkpoints */
 
   /**
@@ -302,6 +347,7 @@ export class GameScene extends Phaser.Scene {
 
     if (!player.hurt(enemy.x, this.time.now)) return;
     this.burst(player.x, player.y, 0xff6b6b, 5);
+    bus.emit('player:hurt', { levelId: this.levelDef.id, x: player.x, y: player.y });
     if (!gameState.loseLife()) this.gameOver();
   }
 
@@ -316,11 +362,17 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------- state */
 
-  private killPlayer(): void {
+  /** Public so custom hazards can kill the player with a cause. */
+  killPlayer(cause: DeathCause = 'hazard'): void {
     if (this.dying || this.finished) return;
     this.dying = true;
 
-    bus.emit('player:died', { levelId: this.levelDef.id, x: this.player.x, y: this.player.y });
+    bus.emit('player:died', {
+      levelId: this.levelDef.id,
+      x: this.player.x,
+      y: this.player.y,
+      cause,
+    });
     this.player.kill();
     const alive = gameState.loseLife();
     this.cameras.main.shake(140, 0.009);

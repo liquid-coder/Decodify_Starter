@@ -8,6 +8,9 @@
 /** The kinds of tile the level loader understands. */
 export type TileKind = 'solid' | 'oneway' | 'spike' | 'spring' | 'bit0' | 'bit1';
 
+/** Why the player died. Used by the Oracle for adaptive hints. */
+export type DeathCause = 'fall' | 'hazard';
+
 /** Which set of Bit Flip blocks is currently solid. */
 export type BitState = 0 | 1;
 
@@ -91,7 +94,9 @@ export interface GameEvents {
   /** A checkpoint terminal became the respawn point (pixel coordinates). */
   'checkpoint:reached': { x: number; y: number };
   /** The player died (fall, hazard, or crushed). Fired before the restart. */
-  'player:died': { levelId: string; x: number; y: number };
+  'player:died': { levelId: string; x: number; y: number; cause?: DeathCause };
+  /** The player took a hit from an enemy and lost a life but kept playing. */
+  'player:hurt': { levelId: string; x: number; y: number };
 }
 
 /** Result handed to the ResultScene. */
