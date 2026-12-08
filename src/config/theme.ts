@@ -29,12 +29,14 @@ export const THEMES: Record<ThemeName, Theme> = {
     cloud: 0xf0b8a8,
     accent: 0xe38f5c,
   },
-  // World 2: Corrupted Archive. Placeholder colours — Sahhil owns tuning this.
+  // World 2: Corrupted Archive. Deep navy "server room" with dim data-streams
+  // instead of clouds, so the neon bit blocks and lasers stay the brightest
+  // things on screen.
   archive: {
-    sky: 0x0a1024,
-    hillFar: 0x14224a,
-    hillNear: 0x1d3366,
-    cloud: 0x2fe39a,
+    sky: 0x070b1a,
+    hillFar: 0x111a38,
+    hillNear: 0x18264d,
+    cloud: 0x1c3a5c,
     accent: 0x34d1ff,
   },
 };

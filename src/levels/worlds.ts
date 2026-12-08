@@ -1,6 +1,8 @@
 import level11 from './world1/1-1.json';
 import level12 from './world1/1-2.json';
 import level21 from './world2/2-1.json';
+import level22 from './world2/2-2.json';
+import level23 from './world2/2-3.json';
 import type { LevelDef } from '@/types';
 
 /**
@@ -34,8 +36,11 @@ export const WORLDS: World[] = [
     id: 2,
     name: 'Corrupted Archive',
     levels: [
-      // Draft by Rahat to exercise Bit Flip; Sahhil owns the final World 2 levels.
+      // Sahhil: Boot Sector teaches Bit Flip, Firewall Corridor adds timing
+      // and Bugs, Kernel Climb combines everything vertically.
       level21 as unknown as LevelDef,
+      level22 as unknown as LevelDef,
+      level23 as unknown as LevelDef,
     ],
   },
 ];
