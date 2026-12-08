@@ -1,0 +1,272 @@
+import Phaser from 'phaser';
+import { sfx } from '@/audio/sfx';
+import { DEPTH, GAME, SCENES } from '@/config/game';
+import { createStoryTextures, PORTRAIT_SIZE, portraitKey } from '@/core/storyTextures';
+import { markStorySeen, SPEAKERS, type StoryChapter } from '@/data/story';
+import { input } from '@/systems/InputManager';
+import type { RunResult } from '@/types';
+import { onMenuKeys } from '@/ui/menuKeys';
+
+export interface StorySceneData {
+  chapter: StoryChapter;
+  /** Id stored as "seen" when the chapter ends ('2-1', 'ending', ...). */
+  storyId: string;
+  /**
+   * 'intro' runs over the frozen level and resumes it.
+   * 'ending' runs full screen and then shows the result screen.
+   */
+  mode: 'intro' | 'ending';
+  result?: RunResult;
+}
+
+/** Milliseconds per typed character. */
+const TYPE_MS = 24;
+const PORTRAIT_SCALE = 6;
+
+const BOX = { x: 80, y: GAME.HEIGHT - 186, w: GAME.WIDTH - 160, h: 136 };
+
+/**
+ * Story overlay: a pixel narrator in a dialogue box, typing one line at a
+ * time. SPACE / ENTER / click finishes the line or goes to the next one;
+ * ESC skips the whole chapter.
+ */
+export class StoryScene extends Phaser.Scene {
+  private story!: StorySceneData;
+  private index = 0;
+  private typed = 0;
+  private typing = false;
+  private typeTimer?: Phaser.Time.TimerEvent;
+  private done = false;
+
+  private boxFrame!: Phaser.GameObjects.Rectangle;
+  private portraitFrame!: Phaser.GameObjects.Rectangle;
+  private portrait!: Phaser.GameObjects.Image;
+  private nameTag!: Phaser.GameObjects.Text;
+  private body!: Phaser.GameObjects.Text;
+  private more!: Phaser.GameObjects.Text;
+  private counter!: Phaser.GameObjects.Text;
+
+  constructor() {
+    super(SCENES.STORY);
+  }
+
+  create(data: StorySceneData): void {
+    this.story = data;
+    this.index = 0;
+    this.done = false;
+    createStoryTextures(this);
+    input.clearTransient();
+
+    if (data.mode === 'intro') {
+      // Stop the level's camera fade-in first, or the frozen level stays black.
+      this.scene.get(SCENES.GAME).cameras.main.resetFX();
+      this.scene.pause(SCENES.GAME);
+    }
+
+    this.drawBackdrop();
+    this.drawHeading();
+    this.drawBox();
+
+    onMenuKeys(this, { confirm: () => this.advance() });
+    this.input.keyboard?.on('keydown-ENTER', () => this.advance());
+    this.input.keyboard?.on('keydown-ESC', () => this.finish());
+
+    this.showLine();
+  }
+
+  /* -------------------------------------------------------------- layout */
+
+  private drawBackdrop(): void {
+    const opaque = this.story.mode === 'ending';
+    this.add
+      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x05080d, opaque ? 1 : 0.6)
+      .setOrigin(0)
+      .setDepth(DEPTH.overlay - 2)
+      // Catches every click, so the HUD buttons underneath stay out of reach.
+      .setInteractive()
+      .on('pointerdown', () => this.advance());
+
+    if (!opaque) return;
+    // Ending: a slow rain of restored bits behind the dialogue.
+    for (let i = 0; i < 46; i += 1) {
+      const bit = this.add
+        .text(Phaser.Math.Between(10, GAME.WIDTH - 10), Phaser.Math.Between(-GAME.HEIGHT, 0), Math.random() < 0.5 ? '0' : '1', {
+          fontFamily: GAME.MONO,
+          fontSize: `${Phaser.Math.Between(12, 22)}px`,
+          color: Math.random() < 0.5 ? '#34d1ff' : '#ff4fd8',
+        })
+        .setAlpha(Phaser.Math.FloatBetween(0.15, 0.5))
+        .setDepth(DEPTH.overlay - 1);
+      this.tweens.add({
+        targets: bit,
+        y: GAME.HEIGHT + 30,
+        duration: Phaser.Math.Between(5000, 11000),
+        delay: Phaser.Math.Between(0, 4000),
+        repeat: -1,
+      });
+    }
+  }
+
+  private drawHeading(): void {
+    const { chapter, mode } = this.story;
+    const top = mode === 'ending' ? 80 : 64;
+    const label = this.add
+      .text(GAME.WIDTH / 2, top, chapter.label, {
+        fontFamily: GAME.MONO,
+        fontSize: '15px',
+        color: '#34d1ff',
+        letterSpacing: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
+    const title = this.add
+      .text(GAME.WIDTH / 2, top + 40, chapter.title, {
+        fontFamily: GAME.FONT,
+        fontSize: mode === 'ending' ? '52px' : '42px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        stroke: '#0b1220',
+        strokeThickness: 8,
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
+
+    // Glitch-in: the heading jitters into place.
+    for (const t of [label, title]) {
+      t.setAlpha(0);
+      this.tweens.add({ targets: t, alpha: 1, duration: 260 });
+      this.tweens.add({ targets: t, x: t.x + 6, duration: 40, yoyo: true, repeat: 3 });
+    }
+  }
+
+  private drawBox(): void {
+    this.boxFrame = this.add
+      .rectangle(BOX.x, BOX.y, BOX.w, BOX.h, 0x0a1024, 0.96)
+      .setOrigin(0)
+      .setStrokeStyle(3, SPEAKERS.echo.color, 1)
+      .setDepth(DEPTH.overlay);
+
+    const size = PORTRAIT_SIZE * PORTRAIT_SCALE;
+    const px = BOX.x + 20 + size / 2;
+    const py = BOX.y + BOX.h / 2;
+    this.portraitFrame = this.add
+      .rectangle(px, py, size + 12, size + 12, 0x111a38, 1)
+      .setStrokeStyle(2, SPEAKERS.echo.color, 0.8)
+      .setDepth(DEPTH.overlay);
+    this.portrait = this.add
+      .image(px, py, portraitKey('echo'))
+      .setScale(PORTRAIT_SCALE)
+      .setDepth(DEPTH.overlay + 1);
+    // Idle bob so the narrator feels alive.
+    this.tweens.add({ targets: this.portrait, y: py - 3, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+
+    const textX = BOX.x + size + 50;
+    this.nameTag = this.add
+      .text(textX, BOX.y + 16, '', { fontFamily: GAME.MONO, fontSize: '15px', fontStyle: 'bold', color: SPEAKERS.echo.css })
+      .setDepth(DEPTH.overlay + 1);
+    this.body = this.add
+      .text(textX, BOX.y + 44, '', {
+        fontFamily: GAME.FONT,
+        fontSize: '19px',
+        color: '#e6edf7',
+        lineSpacing: 6,
+        wordWrap: { width: BOX.x + BOX.w - textX - 24 },
+      })
+      .setDepth(DEPTH.overlay + 1);
+    this.more = this.add
+      .text(BOX.x + BOX.w - 22, BOX.y + BOX.h - 16, '▼', { fontFamily: GAME.MONO, fontSize: '14px', color: '#ffffff' })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay + 1)
+      .setVisible(false);
+    this.tweens.add({ targets: this.more, y: this.more.y + 4, duration: 350, yoyo: true, repeat: -1 });
+    this.counter = this.add
+      .text(BOX.x + BOX.w - 44, BOX.y + 16, '', { fontFamily: GAME.MONO, fontSize: '12px', color: '#6f7f9e' })
+      .setOrigin(1, 0)
+      .setDepth(DEPTH.overlay + 1);
+
+    this.add
+      .text(GAME.WIDTH / 2, BOX.y + BOX.h + 24, 'SPACE / ENTER / click  next        ESC  skip story', {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        color: '#8a97b4',
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
+  }
+
+  /* --------------------------------------------------------------- flow */
+
+  private showLine(): void {
+    const line = this.story.chapter.lines[this.index];
+    if (!line) {
+      this.finish();
+      return;
+    }
+    const who = SPEAKERS[line.speaker];
+    this.boxFrame.setStrokeStyle(3, who.color, 1);
+    this.portraitFrame.setStrokeStyle(2, who.color, 0.8);
+    this.portrait.setTexture(portraitKey(line.speaker));
+    this.nameTag.setText(who.name).setColor(who.css);
+    this.counter.setText(`${this.index + 1}/${this.story.chapter.lines.length}`);
+    this.more.setVisible(false);
+
+    if (line.speaker === 'null') {
+      // NULL glitches in: the box shakes and the screen stutters.
+      this.cameras.main.shake(160, 0.006);
+      this.tweens.add({ targets: this.portrait, x: this.portrait.x + 4, duration: 30, yoyo: true, repeat: 5 });
+    }
+
+    this.typed = 0;
+    this.typing = true;
+    this.body.setText('');
+    this.typeTimer?.remove();
+    this.typeTimer = this.time.addEvent({
+      delay: TYPE_MS,
+      loop: true,
+      callback: () => this.typeNext(line.text),
+    });
+    sfx.play('select');
+  }
+
+  private typeNext(text: string): void {
+    this.typed += 1;
+    this.body.setText(text.slice(0, this.typed));
+    if (this.typed >= text.length) this.endTyping();
+  }
+
+  private endTyping(): void {
+    this.typing = false;
+    this.typeTimer?.remove();
+    this.typeTimer = undefined;
+    const line = this.story.chapter.lines[this.index];
+    if (line) this.body.setText(line.text);
+    this.more.setVisible(true);
+  }
+
+  private advance(): void {
+    if (this.done) return;
+    if (this.typing) {
+      this.endTyping();
+      return;
+    }
+    this.index += 1;
+    this.showLine();
+  }
+
+  private finish(): void {
+    if (this.done) return;
+    this.done = true;
+    this.typeTimer?.remove();
+    markStorySeen(this.story.storyId);
+    sfx.play('confirm');
+    input.clearTransient();
+
+    if (this.story.mode === 'intro') {
+      this.scene.resume(SCENES.GAME);
+      this.scene.stop();
+      return;
+    }
+    if (this.story.result) this.scene.start(SCENES.RESULT, this.story.result);
+    else this.scene.start(SCENES.LEVEL_SELECT);
+  }
+}

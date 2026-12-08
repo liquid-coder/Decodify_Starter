@@ -27,6 +27,7 @@ Open the printed URL. On Windows PowerShell, use `npm.cmd` if `npm` is blocked b
 | Jump | `Space`, `W`, `Z` or Up (hold for a higher jump) |
 | **Bit Flip** | **`X`** or `J` |
 | Talk to an NPC | walk up to it |
+| Story: next line / skip chapter | `Space`, `Enter` or click / `Esc` |
 | Pause | `Esc` or `P` |
 | Restart level | `R` |
 | Mute / unmute sound | `M` (remembered between visits) |
@@ -36,6 +37,21 @@ Open the printed URL. On Windows PowerShell, use `npm.cmd` if `npm` is blocked b
 | Erase saved progress | `R` twice on the title screen |
 
 On touch devices, on-screen buttons appear automatically. Levels that use bits also get a `0|1` flip button.
+
+## Story
+
+Before each level, **ECHO**, a small pixel archivist robot and the last process still awake in the Archive, tells the next chapter. Now and then **NULL**, the glitch that split reality into 0 and 1, cuts in to taunt you.
+
+| Chapter | Level | What happens |
+| :--- | :--- | :--- |
+| 1 · Surface Layer | 1-1 | ECHO wakes up, finds you, and warns that something below is eating the Archive's memories |
+| 2 · The Toolkit | 1-2 | You head for the Archive's entrance, and NULL notices you for the first time |
+| 3 · Boot Sector | 2-1 | Inside the Archive, reality is split in two, and ECHO hands you the Bit Flip. First key: **BIT** |
+| 4 · Firewall Corridor | 2-2 | NULL turns the firewall and its Bugs against you. Second key: **BYTE** |
+| 5 · Kernel Climb | 2-3 | You climb to NULL at the top of the kernel. Final key: **DECODE** |
+| Epilogue · Archive Restored | after 2-3 | The word is read, NULL turns out to be one flipped bit, and the Archive is restored |
+
+Each chapter plays the first time you reach its level. Lines type out letter by letter: `Space` / `Enter` / click shows the rest of the line or moves to the next one, and `Esc` skips the chapter. The level and its timer stay paused while the story is on screen. Erasing progress on the title screen (`R` twice) makes the story play again from Chapter 1. Portraits are 16×16 pixel art drawn in code (`src/core/storyTextures.ts`). The full script is in `src/data/story.ts`.
 
 ## Levels
 

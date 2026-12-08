@@ -9,6 +9,7 @@ import { PLAYER_SPEC } from '@/content/player';
 import { sfx } from '@/audio/sfx';
 import { onMenuKeys } from '@/ui/menuKeys';
 import { save } from '@/systems/SaveManager';
+import { resetStory } from '@/data/story';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -191,6 +192,7 @@ export class TitleScene extends Phaser.Scene {
     }
 
     save.reset();
+    resetStory();
     this.resetArmed = false;
     this.footer.setText('Progress erased.').setColor('#b7f0c8');
   }

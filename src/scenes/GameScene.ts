@@ -22,6 +22,8 @@ import { save } from '@/systems/SaveManager';
 import { BitSwitch } from '@/systems/BitSwitch';
 import { TuningPanel } from '@/ui/TuningPanel';
 import type { BitState, DeathCause, LevelDef, RunResult } from '@/types';
+import { CHAPTERS, ENDING, ENDING_AFTER, storySeen } from '@/data/story';
+import type { StorySceneData } from '@/scenes/StoryScene';
 
 export interface WorldGroups {
   coins: Phaser.Physics.Arcade.Group;
@@ -116,6 +118,14 @@ export class GameScene extends Phaser.Scene {
     // HUD is a parallel scene so it never scrolls or fades with the camera.
     this.scene.launch(SCENES.HUD, { levelId: def.id });
     this.scene.bringToTop(SCENES.HUD);
+
+    // First visit to a level: its story chapter plays over the frozen level.
+    const chapter = CHAPTERS[def.id];
+    if (chapter && !data.respawn && !storySeen(def.id)) {
+      const story: StorySceneData = { chapter, storyId: def.id, mode: 'intro' };
+      this.scene.launch(SCENES.STORY, story);
+      this.scene.bringToTop(SCENES.STORY);
+    }
 
     bus.emit('level:started', {
       levelId: def.id,
@@ -429,6 +439,11 @@ export class GameScene extends Phaser.Scene {
     };
 
     this.scene.stop(SCENES.HUD);
+    if (outcome === 'complete' && this.levelDef.id === ENDING_AFTER && !storySeen('ending')) {
+      const story: StorySceneData = { chapter: ENDING, storyId: 'ending', mode: 'ending', result };
+      this.scene.start(SCENES.STORY, story);
+      return;
+    }
     this.scene.start(SCENES.RESULT, result);
   }
 
