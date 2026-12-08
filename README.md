@@ -128,7 +128,7 @@ OPENROUTER_API_KEY=<your OpenRouter key>     # no VITE_ prefix: stays server-sid
 VITE_AI_MODEL=nvidia/nemotron-3.5-super-vl:free
 ```
 
-*Deployed on Vercel:* the production build calls the Vercel Function `api/llm/v1/chat/completions.ts`. Set `OPENROUTER_API_KEY` and `AI_MODEL` in Vercel → Settings → Environment Variables. The function is locked down: the model is fixed server-side, replies are capped at 120 tokens, and only small chat requests are accepted, so it can't be used as a general free proxy for the key. If the variables are missing or the provider is rate-limited, it returns an error and the game plays its offline lines.
+*Deployed on Vercel:* the production build calls the Vercel Function `api/llm/v1/chat/completions.ts`. Set `OPENROUTER_API_KEY` and `AI_MODEL` in Vercel → Settings → Environment Variables. The function is locked down: the model is fixed server-side, replies are capped in length, and only small chat requests are accepted, so it can't be used as a general free proxy for the key. If the variables are missing or the provider is rate-limited, it returns an error and the game plays its offline lines.
 
 No keys are stored in the repository, and `.env.local` is git-ignored. With no gateway at all, every AI feature runs in offline mode.
 

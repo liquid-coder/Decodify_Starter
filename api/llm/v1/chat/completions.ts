@@ -10,7 +10,7 @@
  *   AI_MODEL             e.g. nvidia/nemotron-3.5-super-vl:free
  *
  * It is locked to what the game sends: the model is fixed here, replies
- * are capped short and requests must be small, so the endpoint is useless as
+ * are capped and requests must be small, so the endpoint is useless as
  * a general free proxy for your key. Any failure returns an error status,
  * and the game then falls back to its offline lines.
  */
@@ -20,7 +20,11 @@ export const config = { runtime: 'edge' };
 const UPSTREAM = 'https://openrouter.ai/api/v1/chat/completions';
 const MAX_MESSAGES = 4;
 const MAX_CHARS_PER_MESSAGE = 2000;
-const MAX_TOKENS = 120;
+/**
+ * Room for the reply. Reasoning models spend tokens "thinking" first (a cap
+ * of 120 left none for the answer), so allow more and ask for low effort.
+ */
+const MAX_TOKENS = 700;
 
 interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
@@ -46,7 +50,14 @@ export function buildUpstreamBody(input: unknown, model: string): Record<string,
   }
 
   const temp = typeof temperature === 'number' && temperature >= 0 && temperature <= 1.5 ? temperature : 0.7;
-  return { model, messages: clean, temperature: temp, max_tokens: MAX_TOKENS };
+  return {
+    model,
+    messages: clean,
+    temperature: temp,
+    max_tokens: MAX_TOKENS,
+    // OpenRouter: think briefly, and leave the thinking out of the reply.
+    reasoning: { effort: 'low', exclude: true },
+  };
 }
 
 function json(status: number, body: unknown): Response {

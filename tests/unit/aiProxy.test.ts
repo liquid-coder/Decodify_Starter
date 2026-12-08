@@ -13,7 +13,8 @@ describe('Vercel AI proxy', () => {
       model: MODEL,
       messages: [{ role: 'user', content: 'hi' }],
       temperature: 0.9,
-      max_tokens: 120,
+      max_tokens: 700,
+      reasoning: { effort: 'low', exclude: true },
     });
   });
 
