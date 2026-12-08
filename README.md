@@ -4,6 +4,8 @@
 
 > The archive is corrupted. Only one bit can be real at a time. Flip it, climb it, decode it.
 
+**Play it live:** https://decodify-starter-five.vercel.app/ (the live site has no AI gateway, so the Oracle runs in offline mode)
+
 ## Quickstart
 
 Install **Node 22.12+**, then:
