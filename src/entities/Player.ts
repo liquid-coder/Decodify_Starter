@@ -139,9 +139,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return false;
   }
 
+  /**
+   * Spring launch. The jump cut is marked done so the launch is never
+   * shortened: before this fix, touching a spring without holding Jump cut
+   * the launch from 1000 to 450 px/s on the very next frame, which gave a
+   * tiny repeating hop instead of a launch.
+   */
   springBounce(): void {
     this.body.setVelocityY(-TUNING.springVelocity);
-    this.jumpCutDone = false;
+    this.jumpCutDone = true;
   }
 
   /**
