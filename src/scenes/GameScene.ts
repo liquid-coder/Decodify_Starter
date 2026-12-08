@@ -24,6 +24,8 @@ import { TuningPanel } from '@/ui/TuningPanel';
 import type { BitState, DeathCause, LevelDef, RunResult } from '@/types';
 import { CHAPTERS, ENDING, ENDING_AFTER, sealedEnding, storySeen } from '@/data/story';
 import { CARD_LEVELS, CARD_TOTAL } from '@/data/cards';
+import { journey, type StoryContext } from '@/ai/storyVoice';
+import { levelClock } from '@/systems/LevelClock';
 import { music, type TrackName } from '@/audio/music';
 import type { StorySceneData } from '@/scenes/StoryScene';
 
@@ -84,6 +86,7 @@ export class GameScene extends Phaser.Scene {
     this.platformPrev.clear();
     // Stats survive deaths and game-over retries; they reset on a new level or a clear.
     runStats.start();
+    journey.start();
     if (!data.respawn) gameState.clearCheckpoint();
     gameState.startLevel(def.id);
     input.clearTransient();
@@ -127,7 +130,14 @@ export class GameScene extends Phaser.Scene {
     // First visit to a level: its story chapter plays over the frozen level.
     const chapter = CHAPTERS[def.id];
     if (chapter && !data.respawn && !storySeen(def.id)) {
-      const story: StorySceneData = { chapter, storyId: def.id, mode: 'intro', resumeTrack: levelTrack };
+      const story: StorySceneData = {
+        chapter,
+        storyId: def.id,
+        mode: 'intro',
+        resumeTrack: levelTrack,
+        // Chapter 1 has no journey yet to comment on.
+        personal: def.id === CARD_LEVELS[0] ? undefined : this.storyContext('chapter', chapter.title),
+      };
       this.scene.launch(SCENES.STORY, story);
       this.scene.bringToTop(SCENES.STORY);
     }
@@ -464,12 +474,54 @@ export class GameScene extends Phaser.Scene {
     const count = owned.filter(Boolean).length;
     if (count === CARD_TOTAL) {
       if (storySeen('ending')) return null;
-      return { chapter: ENDING, storyId: 'ending', mode: 'ending', result, blueprint: owned, track: 'ending' };
+      return {
+        chapter: ENDING,
+        storyId: 'ending',
+        mode: 'ending',
+        result,
+        blueprint: owned,
+        track: 'ending',
+        personal: this.storyContext('true-ending', ENDING.title),
+      };
     }
     const missing = CARD_LEVELS.flatMap((id, i) =>
       owned[i] ? [] : [{ number: i + 1, levelId: id, levelName: getLevel(id)?.name ?? id }],
     );
-    return { chapter: sealedEnding(count, CARD_TOTAL, missing), mode: 'ending', result, blueprint: owned, track: 'story' };
+    const chapter = sealedEnding(count, CARD_TOTAL, missing);
+    return {
+      chapter,
+      mode: 'ending',
+      result,
+      blueprint: owned,
+      track: 'story',
+      personal: this.storyContext('sealed-ending', chapter.title),
+    };
+  }
+
+  /** Journey facts for the story's personal line (see src/ai/storyVoice.ts). */
+  private storyContext(mode: StoryContext['mode'], chapterTitle: string): StoryContext {
+    const clear = levelClock.lastClear;
+    const prevLevel = clear ? getLevel(clear.levelId) : undefined;
+    return {
+      mode,
+      chapterTitle,
+      previous:
+        clear && prevLevel
+          ? {
+              levelId: clear.levelId,
+              name: prevLevel.name,
+              deaths: journey.deathsIn(clear.levelId),
+              ms: clear.ms,
+              packets: clear.packets,
+              packetTotal: clear.packetTotal,
+            }
+          : undefined,
+      totalDeaths: journey.totalDeaths,
+      cardsOwned: save.cardCount(CARD_LEVELS),
+      cardTotal: CARD_TOTAL,
+      // Cards in levels already beaten but not found.
+      missedCards: CARD_LEVELS.flatMap((id, i) => (save.bestFor(id) && !save.hasCard(id) ? [i + 1] : [])),
+    };
   }
 
   private pauseGame(): void {

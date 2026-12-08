@@ -102,20 +102,31 @@ Every World 2 level contains two sets of blocks: **blue 0-blocks** and **pink 1-
 
 ## AI integration (bonus) and offline behaviour
 
-The **Oracle** NPC and the death hints use the optional AI client in `src/ai/client.ts`. This client talks to an OpenAI-compatible endpoint through Vite's `/llm` proxy.
+Three features use the optional AI client in `src/ai/client.ts`: the **Oracle** NPC, the **death hints**, and the **Story Voice** (one personal line in each story scene). The client talks to an OpenAI-compatible endpoint through Vite's `/llm` proxy.
 
 **With AI online:**
 - The game records where you die in each level (`src/ai/runStats.ts`). On your **2nd death in a level, and every 2nd death after that**, the Oracle sends the model a short summary: level name, death count, causes and the spot where you keep dying. It shows the model's tip in the HUD.
 - When you talk to the Oracle after dying, its lines are written by the model and refer to your run. Its tag reads **"◆ AI LINK"**.
-- Model output is cleaned before it is shown: short lines, no markup, a limited number of lines (`sanitizeLines` in `src/ai/oracle.ts`).
+- **Story Voice** (`src/ai/storyVoice.ts`): when a story scene opens, the game sends the model your journey: deaths and clear time in the level you just beat, packets decoded, total deaths, Cipher Cards found and cards you walked past. The model writes **one line in character**, and it plays near the end of the scene. **NULL** taunts you before each chapter and in the sealed ending, for example "SEVEN CRASHES IN BOOT SECTOR? MY FIREWALL IS SHAKING WITH LAUGHTER." **ECHO** thanks you in the true ending. The tag next to the name reads **"◆ LIVE AI"**.
+- Model output is cleaned before it is shown: short lines, no markup, a limited number of lines, and NULL always in capitals (`sanitizeLines` in `oracle.ts`, `sanitizeStoryLine` in `storyVoice.ts`).
 
 **With AI offline (the default, and fully supported):**
 - If a request fails or the 25 s timeout runs out, the Oracle falls back to **local hints generated from the same run data**, picked from how you died, for example "Falling? Flip mid-jump so the next blocks catch you." or "Hazards keep a rhythm. Watch one cycle, then go." Its tag reads **"◇ OFFLINE CACHE"**. The fallback appears within 3 seconds, so the player never waits on the network.
 - After one failure, the Oracle stops sending requests for 45 seconds, so an offline game doesn't make a network call on every death.
 - With zero deaths, the Oracle just says its written level lines.
+- **Story Voice** never makes the story wait. The request starts when the scene opens. If the reply hasn't arrived when its line comes up, a **written line built from the same journey facts** plays instead, for example "YOU LEFT CARD 1 BEHIND. I AM KEEPING IT WARM FOR YOU." or "7 CRASHES IN BOOT SECTOR. MY CORRUPTION IS WINNING." Its tag reads **"◇ OFFLINE CACHE"**. A reply that arrives late is dropped, never shown in a later scene.
 - Every level can be started and finished with the AI gateway turned off. No AI call blocks the game.
 
-**Setup (optional):** copy `.env.example` to `.env.local` and point it at your gateway (for example a local FreeLLMAPI on `http://localhost:3001`). No keys are stored in `src/`, and `.env.local` is git-ignored.
+**Setup (optional):** copy `.env.example` to `.env.local` and point it at your gateway, for example a local FreeLLMAPI on `http://localhost:3001`. Any OpenAI-compatible service works. For OpenRouter:
+
+```bash
+FREELLMAPI_URL=https://openrouter.ai/api
+VITE_AI_BASE_URL=/llm/v1
+VITE_AI_API_KEY=<your OpenRouter key>
+VITE_AI_MODEL=<an OpenRouter model id>
+```
+
+No keys are stored in `src/`, and `.env.local` is git-ignored. The proxy exists only in `npm run dev`, so the deployed site always runs in offline mode.
 
 ## Starter bugs we fixed
 

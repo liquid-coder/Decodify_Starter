@@ -3,7 +3,8 @@ import { music, type TrackName } from '@/audio/music';
 import { sfx } from '@/audio/sfx';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { createStoryTextures, PORTRAIT_SIZE, portraitKey } from '@/core/storyTextures';
-import { markStorySeen, SPEAKERS, type StoryChapter } from '@/data/story';
+import { markStorySeen, SPEAKERS, type StoryChapter, type StoryLine } from '@/data/story';
+import { storyVoice, voiceSpeaker, type StoryContext, type VoiceLine } from '@/ai/storyVoice';
 import { input } from '@/systems/InputManager';
 import type { RunResult } from '@/types';
 import { onMenuKeys } from '@/ui/menuKeys';
@@ -25,6 +26,8 @@ export interface StorySceneData {
   track?: TrackName;
   /** Ending only: which Cipher Cards are owned, drawn as the Vault blueprint. */
   blueprint?: boolean[];
+  /** Journey facts for one personalised line (AI when online, fallback otherwise). */
+  personal?: StoryContext;
 }
 
 /** Milliseconds per typed character. */
@@ -53,6 +56,15 @@ export class StoryScene extends Phaser.Scene {
   private body!: Phaser.GameObjects.Text;
   private more!: Phaser.GameObjects.Text;
   private counter!: Phaser.GameObjects.Text;
+  private sourceTag!: Phaser.GameObjects.Text;
+
+  /** The chapter's lines, plus the personal line slot when there is one. */
+  private lines: StoryLine[] = [];
+  /** Index of the personal (AI or fallback) line, or -1. */
+  private voiceIndex = -1;
+  private voice: VoiceLine | null = null;
+  /** Bumped per scene run, so a late reply never lands in a later scene. */
+  private voiceToken = 0;
 
   constructor() {
     super(SCENES.STORY);
@@ -62,6 +74,7 @@ export class StoryScene extends Phaser.Scene {
     this.story = data;
     this.index = 0;
     this.done = false;
+    this.setupVoice(data);
     createStoryTextures(this);
     music.play(data.track ?? (data.mode === 'ending' ? 'ending' : 'story'));
     input.clearTransient();
@@ -82,6 +95,35 @@ export class StoryScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.finish());
 
     this.showLine();
+  }
+
+  /**
+   * Reserve a slot for the personal line: last in a chapter, second to last
+   * in an ending. The model request starts now; when the slot is reached,
+   * whatever is ready plays (the AI line, or the fallback straight away).
+   */
+  private setupVoice(data: StorySceneData): void {
+    this.lines = [...data.chapter.lines];
+    this.voiceIndex = -1;
+    this.voice = null;
+    const ctx = data.personal;
+    if (!ctx) return;
+
+    this.voiceIndex = data.mode === 'ending' ? Math.max(0, this.lines.length - 1) : this.lines.length;
+    this.lines.splice(this.voiceIndex, 0, { speaker: voiceSpeaker(ctx.mode), text: '' });
+    const token = ++this.voiceToken;
+    void storyVoice.request(ctx).then((line) => {
+      // Too late if the slot already played: keep what the player saw.
+      if (token === this.voiceToken && this.voice === null) this.voice = line;
+    });
+  }
+
+  /** The personal line, fixed the first time its slot is shown. */
+  private resolveVoice(): VoiceLine | null {
+    const ctx = this.story.personal;
+    if (!ctx) return null;
+    if (!this.voice) this.voice = storyVoice.instant(ctx);
+    return this.voice;
   }
 
   /* -------------------------------------------------------------- layout */
@@ -189,6 +231,9 @@ export class StoryScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay + 1)
       .setVisible(false);
     this.tweens.add({ targets: this.more, y: this.more.y + 4, duration: 350, yoyo: true, repeat: -1 });
+    this.sourceTag = this.add
+      .text(textX, BOX.y + 18, '', { fontFamily: GAME.MONO, fontSize: '11px', color: '#8a97b4' })
+      .setDepth(DEPTH.overlay + 1);
     this.counter = this.add
       .text(BOX.x + BOX.w - 44, BOX.y + 16, '', { fontFamily: GAME.MONO, fontSize: '12px', color: '#6f7f9e' })
       .setOrigin(1, 0)
@@ -207,7 +252,11 @@ export class StoryScene extends Phaser.Scene {
   /* --------------------------------------------------------------- flow */
 
   private showLine(): void {
-    const line = this.story.chapter.lines[this.index];
+    if (this.index === this.voiceIndex) {
+      const voice = this.resolveVoice();
+      if (voice) this.lines[this.index] = { speaker: voice.speaker, text: voice.text };
+    }
+    const line = this.lines[this.index];
     if (!line) {
       this.finish();
       return;
@@ -217,7 +266,12 @@ export class StoryScene extends Phaser.Scene {
     this.portraitFrame.setStrokeStyle(2, who.color, 0.8);
     this.portrait.setTexture(portraitKey(line.speaker));
     this.nameTag.setText(who.name).setColor(who.css);
-    this.counter.setText(`${this.index + 1}/${this.story.chapter.lines.length}`);
+    const personal = this.index === this.voiceIndex && this.voice;
+    this.sourceTag
+      .setText(personal ? (this.voice?.source === 'ai' ? '◆ LIVE AI' : '◇ OFFLINE CACHE') : '')
+      .setColor(this.voice?.source === 'ai' ? '#7ef2d0' : '#8a97b4')
+      .setX(this.nameTag.x + this.nameTag.width + 12);
+    this.counter.setText(`${this.index + 1}/${this.lines.length}`);
     this.more.setVisible(false);
 
     if (line.speaker === 'null') {
@@ -248,7 +302,7 @@ export class StoryScene extends Phaser.Scene {
     this.typing = false;
     this.typeTimer?.remove();
     this.typeTimer = undefined;
-    const line = this.story.chapter.lines[this.index];
+    const line = this.lines[this.index];
     if (line) this.body.setText(line.text);
     this.more.setVisible(true);
   }
