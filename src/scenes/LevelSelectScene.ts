@@ -3,11 +3,8 @@ import { GAME, SCENES } from '@/config/game';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
 import { WORLDS, type World } from '@/levels/worlds';
-import { sfx } from '@/audio/sfx';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
-import { formatTime, levelClock } from '@/systems/LevelClock';
-import { onMenuKeys } from '@/ui/menuKeys';
 import type { LevelDef } from '@/types';
 
 interface Card {
@@ -15,12 +12,7 @@ interface Card {
   container: Phaser.GameObjects.Container;
   frame: Phaser.GameObjects.Rectangle;
   locked: boolean;
-  world: number;
 }
-
-/** Vertical space the world rows may use, between the title and the footer. */
-const ROWS_TOP = 118;
-const ROWS_BOTTOM = GAME.HEIGHT - 52;
 
 /**
  * Level select. Shows every level in the world, greys out locked ones, and
@@ -35,14 +27,13 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.cards = [];
-    const theme = resolveTheme('archive');
+    const theme = resolveTheme('meadow');
     createBackground(this, theme, GAME.WIDTH);
 
     this.add
-      .text(GAME.WIDTH / 2, 48, 'Choose a Level', {
+      .text(GAME.WIDTH / 2, 64, 'Choose a Level', {
         fontFamily: GAME.FONT,
-        fontSize: '38px',
+        fontSize: '42px',
         fontStyle: 'bold',
         color: '#ffffff',
         stroke: '#1b2430',
@@ -51,56 +42,46 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.add
-      .text(GAME.WIDTH / 2, 88, 'Beat a level to unlock the next one', {
+      .text(GAME.WIDTH / 2, 106, 'Beat a level to unlock the next one', {
         fontFamily: GAME.FONT,
         fontSize: '16px',
         color: '#e6f0ff',
       })
       .setOrigin(0.5);
 
-    // Rows share the space between title and footer, so any number of worlds
-    // fits on screen (the starter's fixed 210 px rows pushed World 2 off it).
-    const rowHeight = (ROWS_BOTTOM - ROWS_TOP) / Math.max(1, WORLDS.length);
-    const cardHeight = Math.min(150, rowHeight - 34);
-    WORLDS.forEach((world, worldIndex) => {
-      const rowTop = ROWS_TOP + worldIndex * rowHeight;
+    let worldIndex = 0;
+    for (const world of WORLDS) {
       this.add
-        .text(GAME.WIDTH / 2, rowTop + 8, world.name.toUpperCase(), {
+        .text(GAME.WIDTH / 2, 168 + worldIndex * 210, world.name, {
           fontFamily: GAME.MONO,
-          fontSize: '13px',
-          color: worldIndex === 0 ? '#ffe9a8' : '#7fe6ff',
+          fontSize: '14px',
+          color: '#ffe9a8',
         })
         .setOrigin(0.5);
 
       world.levels.forEach((level, localIndex) => {
-        this.createCard(world, worldIndex, level, localIndex, rowTop + 22 + cardHeight / 2, cardHeight);
+        this.createCard(world, level, localIndex, 168 + worldIndex * 210 + 108);
       });
-    });
+      worldIndex += 1;
+    }
 
     this.add
       .text(
         GAME.WIDTH / 2,
         GAME.HEIGHT - 34,
-        '← → ↑ ↓  select      ENTER  play      1-9  quick play      U  unlock all      ESC  back',
+        '← →  select        ENTER  play        1-9  quick play        U  unlock all        ESC  back',
         { fontFamily: GAME.MONO, fontSize: '13px', color: '#dbe7ff' },
       )
       .setOrigin(0.5);
 
     this.select(0);
 
-    // Arrows / WASD / Space go through onMenuKeys: Phaser never sees them
-    // because InputManager default-prevents them (a starter bug).
-    onMenuKeys(this, {
-      left: () => this.move(-1),
-      right: () => this.move(1),
-      up: () => this.moveWorld(-1),
-      down: () => this.moveWorld(1),
-      confirm: () => this.startSelected(),
-    });
+    this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
+    this.input.keyboard?.on('keydown-RIGHT', () => this.move(1));
     this.input.keyboard?.on('keydown-ENTER', () => this.startSelected());
+    this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
     this.input.keyboard?.on('keydown-U', () => {
       save.unlockAll(WORLDS.flatMap((w) => w.levels.map((l) => l.id)));
-      sfx.play('confirm');
       this.scene.restart();
     });
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start(SCENES.TITLE));
@@ -115,17 +96,11 @@ export class LevelSelectScene extends Phaser.Scene {
     });
   }
 
-  private createCard(
-    world: World,
-    worldIndex: number,
-    level: LevelDef,
-    localIndex: number,
-    y: number,
-    height: number,
-  ): void {
+  private createCard(world: World, level: LevelDef, localIndex: number, y: number): void {
     const unlocked = save.isUnlocked(level.id);
-    const gap = 28;
-    const width = Math.min(230, (GAME.WIDTH - 80 - (world.levels.length - 1) * gap) / world.levels.length);
+    const width = 230;
+    const height = 168;
+    const gap = 34;
     const total = world.levels.length * width + (world.levels.length - 1) * gap;
     const x = GAME.WIDTH / 2 - total / 2 + width / 2 + localIndex * (width + gap);
 
@@ -141,9 +116,9 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5, 0);
 
     const name = this.add
-      .text(0, -height * 0.14, level.name, {
+      .text(0, -22, level.name, {
         fontFamily: GAME.FONT,
-        fontSize: '21px',
+        fontSize: '22px',
         color: unlocked ? '#ffffff' : '#7d8ea6',
         align: 'center',
         wordWrap: { width: width - 30 },
@@ -151,12 +126,8 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const best = save.bestFor(level.id);
-    const time = save.bestTime(level.id);
-    const statsLine = best
-      ? `${best.score} pts${time !== undefined ? `  ·  ${formatTime(time)}` : ''}`
-      : 'not played yet';
     const stats = this.add
-      .text(0, height * 0.16, statsLine, {
+      .text(0, 34, best ? `best  ${best.coins} coins  ·  ${best.score} pts` : 'not played yet', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#b9c9dd',
@@ -165,7 +136,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const badge = this.add
-      .text(0, height / 2 - 18, unlocked ? 'PLAY' : 'LOCKED', {
+      .text(0, height / 2 - 26, unlocked ? 'PLAY' : 'LOCKED', {
         fontFamily: GAME.FONT,
         fontSize: '14px',
         fontStyle: 'bold',
@@ -184,7 +155,7 @@ export class LevelSelectScene extends Phaser.Scene {
       this.startSelected();
     });
 
-    this.cards.push({ level, container, frame, locked: !unlocked, world: worldIndex });
+    this.cards.push({ level, container, frame, locked: !unlocked });
   }
 
   private select(index: number): void {
@@ -199,19 +170,6 @@ export class LevelSelectScene extends Phaser.Scene {
 
   private move(delta: number): void {
     this.select(this.selected + delta);
-    sfx.play('select');
-  }
-
-  /** Jump to the same column in the previous/next world row. */
-  private moveWorld(delta: number): void {
-    const current = this.cards[this.selected];
-    if (!current) return;
-    const targetWorld = current.world + delta;
-    const row = this.cards.filter((c) => c.world === targetWorld);
-    if (row.length === 0) return;
-    const column = this.cards.filter((c) => c.world === current.world).indexOf(current);
-    this.select(this.cards.indexOf(row[Math.min(column, row.length - 1)]));
-    sfx.play('select');
   }
 
   private startSelected(): void {
@@ -220,13 +178,10 @@ export class LevelSelectScene extends Phaser.Scene {
 
     if (card.locked) {
       this.cameras.main.shake(120, 0.004);
-      sfx.play('deny');
       return;
     }
 
-    sfx.play('confirm');
     gameState.startRun(card.level.id);
-    levelClock.reset(card.level.id);
     this.scene.start(SCENES.GAME, { levelId: card.level.id });
   }
 }

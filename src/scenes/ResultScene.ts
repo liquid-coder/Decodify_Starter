@@ -1,11 +1,8 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
-import { runStats } from '@/ai/runStats';
-import { sfx } from '@/audio/sfx';
 import { bus } from '@/core/EventBus';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
-import { formatTime, levelClock } from '@/systems/LevelClock';
 import { save } from '@/systems/SaveManager';
 import { Button } from '@/ui/Button';
 import type { RunResult } from '@/types';
@@ -51,51 +48,31 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    // Run stats. The clear record is written by the HUD when the level ends.
-    const clear = levelClock.lastClear?.levelId === data.levelId ? levelClock.lastClear : null;
-    const stats = runStats.snapshot();
-    const deaths = stats.levelId === data.levelId ? stats.deaths : 0;
-    const pad = (label: string) => label.padEnd(18, ' ');
-    const lines: string[] = [];
-    if (complete && clear) lines.push(`${pad('Time')}${formatTime(clear.ms)}`);
-    if (complete && clear && clear.packetTotal > 0) {
-      lines.push(`${pad('Decode packets')}${clear.packets} / ${clear.packetTotal}`);
-    }
-    lines.push(`${pad('Coins')}${data.coins}`, `${pad('Score')}${data.score}`);
-    if (complete) lines.push(`${pad('Deaths')}${deaths}`, `${pad('Lives left')}${data.lives}`);
-    sfx.play(complete ? 'complete' : 'gameover');
+    const lines = complete
+      ? [
+          `Coins collected   ${data.coins}`,
+          `Score             ${data.score}`,
+          `Lives remaining   ${data.lives}`,
+        ]
+      : [`Coins collected   ${data.coins}`, `Score             ${data.score}`];
 
     this.add
-      .text(GAME.WIDTH / 2, 206, lines.join('\n'), {
+      .text(GAME.WIDTH / 2, 236, lines.join('\n'), {
         fontFamily: GAME.MONO,
         fontSize: '17px',
         color: '#dbe7ff',
         align: 'center',
-        lineSpacing: 5,
+        lineSpacing: 8,
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);
 
-    if (complete && clear?.newBest) {
-      const banner = this.add
-        .text(GAME.WIDTH / 2, 196, 'NEW BEST TIME!', {
-          fontFamily: GAME.FONT,
-          fontSize: '18px',
-          fontStyle: 'bold',
-          color: '#ffd166',
-        })
-        .setOrigin(0.5, 1)
-        .setDepth(DEPTH.overlay);
-      this.tweens.add({ targets: banner, scale: 1.12, duration: 380, yoyo: true, repeat: -1 });
-    }
-
     if (complete && best) {
-      const bestTime = save.bestTime(data.levelId);
       this.add
         .text(
           GAME.WIDTH / 2,
-          352,
-          `best   ${best.score} pts${bestTime !== undefined ? `  ·  ${formatTime(bestTime)}` : ''}`,
+          316,
+          `best on this level   ${best.coins} coins  ·  ${best.score} pts`,
           {
             fontFamily: GAME.MONO,
             fontSize: '13px',
@@ -107,17 +84,17 @@ export class ResultScene extends Phaser.Scene {
     }
 
     if (complete && next) {
-      new Button(this, GAME.WIDTH / 2, 408, `Next: ${next.name}`, {
+      new Button(this, GAME.WIDTH / 2, 392, `Next: ${next.name}`, {
         primary: true,
         onClick: () => this.startNext(next.id),
       });
-      new Button(this, GAME.WIDTH / 2, 464, 'Retry this level', { onClick: () => this.retry() });
+      new Button(this, GAME.WIDTH / 2, 452, 'Retry this level', { onClick: () => this.retry() });
     } else {
-      new Button(this, GAME.WIDTH / 2, 408, complete ? 'Back to level select' : 'Try again', {
+      new Button(this, GAME.WIDTH / 2, 392, complete ? 'Back to level select' : 'Try again', {
         primary: !complete,
         onClick: () => (complete ? this.toSelect() : this.retry()),
       });
-      new Button(this, GAME.WIDTH / 2, 464, 'Level select', { onClick: () => this.toSelect() });
+      new Button(this, GAME.WIDTH / 2, 452, 'Level select', { onClick: () => this.toSelect() });
     }
 
     this.add
@@ -142,13 +119,11 @@ export class ResultScene extends Phaser.Scene {
 
   private startNext(levelId: string): void {
     gameState.startLevel(levelId);
-    levelClock.reset(levelId);
     this.scene.start(SCENES.GAME, { levelId });
   }
 
   private retry(): void {
     gameState.startRun(this.result.levelId);
-    levelClock.reset(this.result.levelId);
     this.scene.start(SCENES.GAME, { levelId: this.result.levelId });
   }
 

@@ -11,17 +11,12 @@ import { input } from '@/systems/InputManager';
 export class TouchControls {
   private objects: Phaser.GameObjects.GameObject[] = [];
 
-  constructor(
-    private scene: Phaser.Scene,
-    /** Show the Bit Flip button (only in levels with 0/1 blocks). */
-    withFlip = false,
-  ) {
+  constructor(private scene: Phaser.Scene) {
     scene.input.addPointer(3);
 
     this.makeButton(76, GAME.HEIGHT - 76, 38, '◀', 'left');
     this.makeButton(168, GAME.HEIGHT - 76, 38, '▶', 'right');
     this.makeButton(GAME.WIDTH - 84, GAME.HEIGHT - 92, 46, '⤒', 'jump');
-    if (withFlip) this.makeButton(GAME.WIDTH - 190, GAME.HEIGHT - 70, 34, '0|1', 'flip');
   }
 
   private makeButton(
@@ -29,7 +24,7 @@ export class TouchControls {
     y: number,
     radius: number,
     glyph: string,
-    action: 'left' | 'right' | 'jump' | 'flip',
+    action: 'left' | 'right' | 'jump',
   ): void {
     const circle = this.scene.add
       .circle(x, y, radius, 0xffffff, 0.16)
@@ -65,7 +60,6 @@ export class TouchControls {
     input.setTouch('left', false);
     input.setTouch('right', false);
     input.setTouch('jump', false);
-    input.setTouch('flip', false);
     this.objects.forEach((object) => object.destroy());
     this.objects = [];
   }

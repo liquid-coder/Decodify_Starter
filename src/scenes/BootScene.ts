@@ -6,8 +6,6 @@ import { registerAnimations } from '@/core/animations';
 import { createBackground } from '@/core/background';
 import { createGameTextures } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
-import { sfx } from '@/audio/sfx';
-import { onMenuKeys } from '@/ui/menuKeys';
 import { save } from '@/systems/SaveManager';
 
 /**
@@ -83,44 +81,25 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
-    const theme = resolveTheme('archive');
+    const theme = resolveTheme('meadow');
     createBackground(this, theme, GAME.WIDTH);
 
     const centerX = GAME.WIDTH / 2;
 
-    // Title with two colour "ghost" copies that tear sideways now and then:
-    // the Bit Flip colours, so the logo already tells you what the game is.
-    const titleStyle = {
-      fontFamily: GAME.FONT,
-      fontSize: '72px',
-      fontStyle: 'bold',
-      color: '#ffffff',
-      stroke: '#0a1024',
-      strokeThickness: 10,
-    };
-    const ghost0 = this.add.text(centerX, 150, 'DECODIFY', { ...titleStyle, color: '#34d1ff' }).setOrigin(0.5).setAlpha(0);
-    const ghost1 = this.add.text(centerX, 150, 'DECODIFY', { ...titleStyle, color: '#ff4fd8' }).setOrigin(0.5).setAlpha(0);
-    this.add.text(centerX, 150, 'DECODIFY', titleStyle).setOrigin(0.5).setShadow(0, 6, '#00000055', 12);
-    this.time.addEvent({
-      delay: 1700,
-      loop: true,
-      callback: () => {
-        const shift = 4 + Math.random() * 6;
-        ghost0.setAlpha(0.8).setX(centerX - shift);
-        ghost1.setAlpha(0.8).setX(centerX + shift);
-        this.time.delayedCall(90, () => {
-          ghost0.setX(centerX + 2);
-          ghost1.setX(centerX - 2);
-        });
-        this.time.delayedCall(170, () => {
-          ghost0.setAlpha(0);
-          ghost1.setAlpha(0);
-        });
-      },
-    });
+    this.add
+      .text(centerX, 150, 'DECODIFY', {
+        fontFamily: GAME.FONT,
+        fontSize: '72px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        stroke: '#1b2430',
+        strokeThickness: 10,
+      })
+      .setOrigin(0.5)
+      .setShadow(0, 6, '#00000055', 12);
 
     this.add
-      .text(centerX, 214, 'Recover the corrupted archive. Flip reality one bit at a time.', {
+      .text(centerX, 214, 'a platformer starter kit', {
         fontFamily: GAME.FONT,
         fontSize: '20px',
         color: '#eaf3ff',
@@ -151,7 +130,7 @@ export class TitleScene extends Phaser.Scene {
       .text(
         centerX,
         444,
-        'A / D  move      SPACE  jump      X  bit flip      ESC  pause      M  mute',
+        'A / D or ← →   move        SPACE   jump        ESC   pause        ~   tuning',
         {
           fontFamily: GAME.MONO,
           fontSize: '13px',
@@ -161,7 +140,7 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.footer = this.add
-      .text(centerX, GAME.HEIGHT - 28, 'Decode December 2026   ·   M mute   ·   R resets saved progress', {
+      .text(centerX, GAME.HEIGHT - 28, 'Workshop build 0.1   ·   R resets saved progress', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#c9d6e8',
@@ -169,13 +148,12 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.input.keyboard?.on('keydown-ENTER', () => this.play());
-    onMenuKeys(this, { confirm: () => this.play() });
+    this.input.keyboard?.on('keydown-SPACE', () => this.play());
     this.input.once('pointerdown', () => this.play());
     this.input.keyboard?.on('keydown-R', () => this.resetProgress());
   }
 
   private play(): void {
-    sfx.play('confirm');
     this.scene.start(SCENES.LEVEL_SELECT);
   }
 
@@ -185,7 +163,7 @@ export class TitleScene extends Phaser.Scene {
       this.footer.setText('Press R again to erase saved progress').setColor('#ffb4b4');
       this.time.delayedCall(2500, () => {
         this.resetArmed = false;
-        this.footer.setText('Decode December 2026   ·   M mute   ·   R resets saved progress').setColor('#c9d6e8');
+        this.footer.setText('Workshop build 0.1   ·   R resets saved progress').setColor('#c9d6e8');
       });
       return;
     }
