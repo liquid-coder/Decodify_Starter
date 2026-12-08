@@ -38,7 +38,8 @@ export type SfxName =
   | 'gameover'
   | 'select'
   | 'confirm'
-  | 'deny';
+  | 'deny'
+  | 'card';
 
 const SOUNDS: Record<SfxName, Tone[]> = {
   coin: [
@@ -85,6 +86,12 @@ const SOUNDS: Record<SfxName, Tone[]> = {
   select: [{ wave: 'square', from: 660, to: 660, duration: 0.03, volume: 0.06 }],
   confirm: [{ wave: 'square', from: 660, to: 1320, duration: 0.1, volume: 0.1 }],
   deny: [{ wave: 'square', from: 200, to: 150, duration: 0.12, volume: 0.12 }],
+  card: [
+    { wave: 'triangle', from: 523, to: 523, duration: 0.12, volume: 0.2 },
+    { wave: 'triangle', from: 784, to: 784, duration: 0.12, volume: 0.2, at: 0.12 },
+    { wave: 'square', from: 1047, to: 1047, duration: 0.12, volume: 0.1, at: 0.24 },
+    { wave: 'square', from: 1568, to: 2093, duration: 0.4, volume: 0.1, at: 0.36 },
+  ],
 };
 
 const MUTE_KEY = 'decodify.muted';
@@ -93,6 +100,7 @@ class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private attached = false;
+  private readyCallbacks: (() => void)[] = [];
   muted = false;
 
   constructor() {
@@ -123,7 +131,25 @@ class Sfx {
       this.master.connect(this.ctx.destination);
     } catch {
       this.ctx = null;
+      return;
     }
+    for (const cb of this.readyCallbacks.splice(0)) cb();
+  }
+
+  /** The shared audio context and master gain, once a gesture has unlocked audio. */
+  audio(): { ctx: AudioContext; master: GainNode } | null {
+    return this.ctx && this.master ? { ctx: this.ctx, master: this.master } : null;
+  }
+
+  /** Run `cb` once audio is unlocked (right away if it already is). */
+  onReady(cb: () => void): void {
+    if (this.ctx) cb();
+    else this.readyCallbacks.push(cb);
+  }
+
+  /** Short on-screen notice (shown by the HUD when a level is running). */
+  toast(text: string): void {
+    bus.emit('toast', { text });
   }
 
   toggleMute(): boolean {
@@ -174,6 +200,7 @@ class Sfx {
     bus.on('player:hurt', () => this.play('hurt'));
     bus.on('player:died', () => this.play('death'));
     bus.on('checkpoint:reached', () => this.play('checkpoint'));
+    bus.on('card:collected', () => this.play('card'));
     bus.on('level:complete', () => this.play('complete'));
   }
 }

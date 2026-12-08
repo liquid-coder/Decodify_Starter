@@ -3,8 +3,10 @@
  *
  * ECHO is the last archivist process still awake and guides the player.
  * NULL is the corruption that split the Archive's reality into 0 and 1.
- * Each level opens with its chapter; clearing the last level plays the
- * epilogue. Every chapter plays once per browser and can be skipped.
+ * NULL has sealed the Archive's core in the Vault, which needs the five
+ * Cipher Cards hidden one per level. Each level opens with its chapter.
+ * Clearing 2-3 with every card plays the true ending; with cards missing,
+ * a sealed ending lists what is left. Chapters play once and can be skipped.
  */
 
 export type Speaker = 'echo' | 'null';
@@ -36,57 +38,59 @@ export const CHAPTERS: Record<string, StoryChapter> = {
     title: 'Surface Layer',
     lines: [
       echo("Oh! A runner. Finally. I'm ECHO, the last archivist process still awake."),
-      echo('This meadow is the surface of the Archive. Every memory of this world is stored beneath it.'),
-      echo('Something down there is eating the data. First, show me you can run and jump. Reach the flag.'),
+      echo('Below this meadow lies the Archive: every memory of this world. NULL has locked its core inside the Vault.'),
+      echo('The Vault opens only with five Cipher Cards, and NULL hid one in every sector.'),
+      echo('Card 1 is somewhere up high in this field. Springs can take you higher than your legs can.'),
     ],
   },
   '1-2': {
     label: 'CHAPTER 2',
     title: 'The Toolkit',
     lines: [
-      echo('Nice moves. The old tools still work up here: springs, moving platforms, friendly locals.'),
-      echo('The entrance to the Archive is past this field. Use everything you find.'),
-      nul('...who is writing to my disk?'),
-      echo('Did you hear that? Keep moving.'),
+      echo('Every card also reveals a strip of the Vault blueprint. Check it on the level screen.'),
+      echo('Card 2 is above the floating platforms. Climb higher than you think you need to.'),
+      nul('...who is stealing my keys?'),
+      echo('Did you hear that? Keep moving. The Archive entrance is past this field.'),
     ],
   },
   '2-1': {
     label: 'CHAPTER 3',
     title: 'Boot Sector',
     lines: [
-      echo("We're inside. Look at the blocks: the corruption split reality in two. 0 and 1."),
+      echo("We're inside. Look at the blocks: NULL split reality in two. 0 and 1."),
       nul('ONLY ONE BIT CAN BE REAL. AND I DECIDE WHICH.'),
       echo('Not anymore. Press X and YOU decide. Blue 0-blocks and pink 1-blocks swap places.'),
-      echo('Collect the data packets in order. They spell B-I-T, the first key to the kernel.'),
+      echo('Take the packets in order, B-I-T. Card 3 floats over the flip pit: grab it mid-jump, then flip to land.'),
     ],
   },
   '2-2': {
     label: 'CHAPTER 4',
     title: 'Firewall Corridor',
     lines: [
-      echo('BIT recovered! But NULL has turned the firewall against us.'),
-      nul('THE FIREWALL PROTECTS ME NOW. AND MY BUGS ARE HUNGRY.'),
-      echo('The beams flicker before they fire. Watch the rhythm. Stomp the Bugs before they blink at you.'),
-      echo('Recover B-Y-T-E. With two keys, the kernel door opens.'),
+      echo('NULL turned the firewall against us. The beams flicker before they fire, so watch the rhythm.'),
+      nul('MY BUGS GUARD THE FOURTH CARD. COME AND TAKE IT.'),
+      echo('Card 4 sits on a blue ledge past the pink crusher shelf. Jump off the pink, flip to blue in mid-air.'),
+      echo('And recover B-Y-T-E on the way. Two keys down, one to go.'),
     ],
   },
   '2-3': {
     label: 'CHAPTER 5',
     title: 'Kernel Climb',
     lines: [
-      echo('This is the kernel stack. NULL is waiting at the very top.'),
-      nul('YOU CANNOT DECODE ME. I AM THE CORRUPTION.'),
-      echo('Then we decode everything else. D-E-C-O-D-E, in order, all the way up.'),
+      echo('The kernel stack. The Vault is at the very top, and so is NULL.'),
+      nul('WITHOUT ALL FIVE CARDS, MY VAULT STAYS SHUT. FOREVER.'),
+      echo('Card 5 waits above the Bug ledge, over the pink blocks. Then D-E-C-O-D-E, in order, all the way up.'),
       echo("Flip in mid-air. Trust the spring. I'm right here with you."),
     ],
   },
 };
 
-/** Epilogue played after clearing the final level. */
+/** True ending: 2-3 cleared with all five Cipher Cards. */
 export const ENDING: StoryChapter = {
   label: 'EPILOGUE',
   title: 'Archive Restored',
   lines: [
+    echo('Five cards. Five slots. Inserting... the Vault is opening!'),
     nul('NO... THE WORD... IT IS BEING READ...'),
     echo('DECODE. The last key. The Archive is rewriting itself, block by block.'),
     nul('I WAS ONLY... ONE FLIPPED BIT...'),
@@ -95,7 +99,29 @@ export const ENDING: StoryChapter = {
   ],
 };
 
-/** The level whose clear plays the epilogue. */
+/** A card the player still has to find, for the sealed ending. */
+export interface MissingCard {
+  number: number;
+  levelId: string;
+  levelName: string;
+}
+
+/** Sealed ending: 2-3 cleared, but some Cipher Cards are still missing. */
+export function sealedEnding(owned: number, total: number, missing: MissingCard[]): StoryChapter {
+  const list = missing.map((m) => `Card ${m.number} (${m.levelId} ${m.levelName})`).join(', ');
+  return {
+    label: 'ENDING',
+    title: 'The Vault Stays Sealed',
+    lines: [
+      echo(`We reached the top... but the Vault needs all ${total} Cipher Cards. We only have ${owned}.`),
+      nul('HA. INCOMPLETE DATA. I WILL BE WAITING IN HERE.'),
+      echo(`Still missing: ${list}.`),
+      echo('Go back for them. Bring all five, and the Vault will open. I will be here.'),
+    ],
+  };
+}
+
+/** The level whose clear plays an ending. */
 export const ENDING_AFTER = '2-3';
 
 const SEEN_KEY = 'decodify.story.v1';

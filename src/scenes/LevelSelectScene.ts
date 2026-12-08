@@ -4,10 +4,14 @@ import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
 import { WORLDS, type World } from '@/levels/worlds';
 import { sfx } from '@/audio/sfx';
+import { music } from '@/audio/music';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
 import { formatTime, levelClock } from '@/systems/LevelClock';
 import { onMenuKeys } from '@/ui/menuKeys';
+import { drawVaultBlueprint } from '@/ui/VaultBlueprint';
+import { CARD_LEVELS, CARD_TOTAL, cardNumber } from '@/data/cards';
+import { createCardTexture } from '@/core/storyTextures';
 import type { LevelDef } from '@/types';
 
 interface Card {
@@ -35,6 +39,7 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   create(): void {
+    music.play('title');
     this.cards = [];
     const theme = resolveTheme('archive');
     createBackground(this, theme, GAME.WIDTH);
@@ -76,6 +81,8 @@ export class LevelSelectScene extends Phaser.Scene {
         this.createCard(world, worldIndex, level, localIndex, rowTop + 22 + cardHeight / 2, cardHeight);
       });
     });
+
+    this.createVaultPanel();
 
     this.add
       .text(
@@ -173,7 +180,19 @@ export class LevelSelectScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    const container = this.add.container(x, y, [frame, number, name, stats, badge]);
+    const parts: Phaser.GameObjects.GameObject[] = [frame, number, name, stats, badge];
+    if (cardNumber(level.id) > 0) {
+      // Cipher Card status: gold when found, a faint outline when still hidden.
+      const has = save.hasCard(level.id);
+      const icon = this.add
+        .image(width / 2 - 18, -height / 2 + 20, createCardTexture(this))
+        .setScale(1.25)
+        .setAlpha(has ? 1 : 0.22);
+      if (!has) icon.setTint(0x8a97b4);
+      parts.push(icon);
+    }
+
+    const container = this.add.container(x, y, parts);
     container.setSize(width, height);
     container.setInteractive({ useHandCursor: true });
 
@@ -185,6 +204,23 @@ export class LevelSelectScene extends Phaser.Scene {
     });
 
     this.cards.push({ level, container, frame, locked: !unlocked, world: worldIndex });
+  }
+
+  /** Top-right: Cipher Card count and the Vault blueprint they reveal. */
+  private createVaultPanel(): void {
+    const owned = CARD_LEVELS.map((id) => save.hasCard(id));
+    const count = owned.filter(Boolean).length;
+    const w = 156;
+    const h = 62;
+    const x = GAME.WIDTH - w - 18;
+    this.add
+      .text(x + w / 2, 14, `VAULT  ${count}/${CARD_TOTAL} CIPHER CARDS`, {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        color: count === CARD_TOTAL ? '#ffd166' : '#9fb4cc',
+      })
+      .setOrigin(0.5, 0);
+    drawVaultBlueprint(this, x, 32, w, h, owned);
   }
 
   private select(index: number): void {

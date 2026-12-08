@@ -7,6 +7,7 @@ import { createBackground } from '@/core/background';
 import { createGameTextures } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
 import { sfx } from '@/audio/sfx';
+import { music } from '@/audio/music';
 import { onMenuKeys } from '@/ui/menuKeys';
 import { save } from '@/systems/SaveManager';
 import { resetStory } from '@/data/story';
@@ -84,6 +85,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
+    music.play('title');
     const theme = resolveTheme('archive');
     createBackground(this, theme, GAME.WIDTH);
 
@@ -152,7 +154,7 @@ export class TitleScene extends Phaser.Scene {
       .text(
         centerX,
         444,
-        'A / D  move      SPACE  jump      X  bit flip      ESC  pause      M  mute',
+        'A / D  move     SPACE  jump     X  bit flip     ESC  pause     M  mute     N  music',
         {
           fontFamily: GAME.MONO,
           fontSize: '13px',

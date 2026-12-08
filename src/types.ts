@@ -95,6 +95,8 @@ export interface GameEvents {
   'packet:locked': { letter: string; need: string };
   /** A checkpoint terminal became the respawn point (pixel coordinates). */
   'checkpoint:reached': { x: number; y: number };
+  /** A Cipher Card was found. `count` of `total` cards are now owned. */
+  'card:collected': { levelId: string; count: number; total: number };
   /** The player died (fall, hazard, or crushed). Fired before the restart. */
   'player:died': { levelId: string; x: number; y: number; cause?: DeathCause };
   /** The player took a hit from an enemy and lost a life but kept playing. */

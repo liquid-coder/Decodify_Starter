@@ -20,6 +20,8 @@ export interface SaveData {
   best: Record<string, BestEntry>;
   /** Fastest clear per level id, in ms. Optional so version-1 saves stay valid. */
   times?: Record<string, number>;
+  /** Level ids whose Cipher Card has been found. Optional for old saves. */
+  cards?: string[];
 }
 
 const DEFAULT_UNLOCKED = ['1-1'];
@@ -72,6 +74,7 @@ export class SaveManager {
           : [...DEFAULT_UNLOCKED],
       best: raw.best && typeof raw.best === 'object' ? raw.best : {},
       times: raw.times && typeof raw.times === 'object' ? raw.times : {},
+      cards: Array.isArray(raw.cards) ? raw.cards.filter((c): c is string => typeof c === 'string') : [],
     };
   }
 
@@ -90,6 +93,7 @@ export class SaveManager {
       unlocked: [...this.data.unlocked],
       best: { ...this.data.best },
       times: { ...(this.data.times ?? {}) },
+      cards: [...(this.data.cards ?? [])],
     };
   }
 
@@ -141,6 +145,24 @@ export class SaveManager {
     this.data.times = { ...(this.data.times ?? {}), [levelId]: Math.round(ms) };
     this.persist();
     return true;
+  }
+
+  /** Has the Cipher Card of this level been found? */
+  hasCard(levelId: string): boolean {
+    return this.data.cards?.includes(levelId) ?? false;
+  }
+
+  /** Store a found Cipher Card. Returns false if it was already owned. */
+  addCard(levelId: string): boolean {
+    if (this.hasCard(levelId)) return false;
+    this.data.cards = [...(this.data.cards ?? []), levelId];
+    this.persist();
+    return true;
+  }
+
+  /** How many of the given card levels are owned. */
+  cardCount(levelIds: readonly string[]): number {
+    return levelIds.filter((id) => this.hasCard(id)).length;
   }
 
   reset(): void {

@@ -75,6 +75,7 @@ def boot_sector():
         {"type": "checkpoint", "x": 37, "y": 14},
         coin(43, 11), packet(48, 10, "T"),
         {"type": "goal", "x": 57, "y": 14},
+        {"type": "pickup.card", "x": 46, "y": 10},  # mid-air over the flip pit
     ]
     return level("2-1", "Boot Sector", (2, 13), G, objs,
                  "Press X to Bit Flip: blue 0-blocks and pink 1-blocks swap between solid and ghost.")
@@ -94,6 +95,7 @@ def firewall_corridor():
     G.rect(32, 6, 41, 8, "#")
     # D: bug arena with a bit1 crusher shelf: bugs walking under ghost 1s get crushed
     G.hline(52, 55, 14, "1")
+    G.hline(57, 59, 12, "0")                # card ledge: jump off the 1-shelf, flip to land
     # E: pit with bit stepping stones under a ceiling laser
     G.rect(63, 15, 74, 16, ".")
     G.hline(64, 66, 12, "0")
@@ -122,6 +124,7 @@ def firewall_corridor():
         firewall(82, 9, 7, on=900, off=1200, offset=400),
         coin(86, 13), coin(87, 13),
         {"type": "goal", "x": 89, "y": 14},
+        {"type": "pickup.card", "x": 58, "y": 11},
     ]
     return level("2-2", "Firewall Corridor", (2, 13), G, objs,
                  "Firewalls flicker before they fire. Wait for the gap, then go.")
@@ -138,6 +141,7 @@ def kernel_climb():
     G.hline(14, 17, 32 + o, "0")                 # tier 2
     G.hline(20, 23, 29 + o, "1")                 # tier 3 (flip in the air)
     G.hline(26, 29, 26 + o, "0")                 # tier 4 (flip again)
+    G.hline(35, 37, 22 + o, "1")                 # card perch above the bug ledge
     G.hline(30, 38, 24 + o, "#")                 # tier 5: bug ledge + checkpoint (2 up: side approach)
     G.hline(24, 28, 21 + o, "=")                 # tier 6
     G.hline(18, 22, 19 + o, "#"); G.put(19, 18 + o, "S")  # spring pad (launch ~6.6 tiles: maxFall caps it)
@@ -164,6 +168,7 @@ def kernel_climb():
         coin(10, 9 + o), coin(11, 9 + o),
         packet(4, 6 + o, "E"),
         {"type": "goal", "x": 14, "y": 3 + o},
+        {"type": "pickup.card", "x": 36, "y": 19 + o},
     ]
     return level("2-3", "Kernel Climb", (3, 37 + o), G, objs,
                  "Climb the stack. Collect D-E-C-O-D-E to decode the kernel.")

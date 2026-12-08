@@ -22,7 +22,9 @@ import { save } from '@/systems/SaveManager';
 import { BitSwitch } from '@/systems/BitSwitch';
 import { TuningPanel } from '@/ui/TuningPanel';
 import type { BitState, DeathCause, LevelDef, RunResult } from '@/types';
-import { CHAPTERS, ENDING, ENDING_AFTER, storySeen } from '@/data/story';
+import { CHAPTERS, ENDING, ENDING_AFTER, sealedEnding, storySeen } from '@/data/story';
+import { CARD_LEVELS, CARD_TOTAL } from '@/data/cards';
+import { music, type TrackName } from '@/audio/music';
 import type { StorySceneData } from '@/scenes/StoryScene';
 
 export interface WorldGroups {
@@ -119,10 +121,13 @@ export class GameScene extends Phaser.Scene {
     this.scene.launch(SCENES.HUD, { levelId: def.id });
     this.scene.bringToTop(SCENES.HUD);
 
+    const levelTrack: TrackName = def.theme === 'archive' ? 'archive' : 'meadow';
+    music.play(levelTrack);
+
     // First visit to a level: its story chapter plays over the frozen level.
     const chapter = CHAPTERS[def.id];
     if (chapter && !data.respawn && !storySeen(def.id)) {
-      const story: StorySceneData = { chapter, storyId: def.id, mode: 'intro' };
+      const story: StorySceneData = { chapter, storyId: def.id, mode: 'intro', resumeTrack: levelTrack };
       this.scene.launch(SCENES.STORY, story);
       this.scene.bringToTop(SCENES.STORY);
     }
@@ -439,12 +444,32 @@ export class GameScene extends Phaser.Scene {
     };
 
     this.scene.stop(SCENES.HUD);
-    if (outcome === 'complete' && this.levelDef.id === ENDING_AFTER && !storySeen('ending')) {
-      const story: StorySceneData = { chapter: ENDING, storyId: 'ending', mode: 'ending', result };
-      this.scene.start(SCENES.STORY, story);
-      return;
+    if (outcome === 'complete' && this.levelDef.id === ENDING_AFTER) {
+      const story = this.endingStory(result);
+      if (story) {
+        this.scene.start(SCENES.STORY, story);
+        return;
+      }
     }
     this.scene.start(SCENES.RESULT, result);
+  }
+
+  /**
+   * Clearing the last level: all five Cipher Cards open the Vault (true
+   * ending, shown once); otherwise the sealed ending lists the missing cards
+   * every time, so the player knows where to look.
+   */
+  private endingStory(result: RunResult): StorySceneData | null {
+    const owned = CARD_LEVELS.map((id) => save.hasCard(id));
+    const count = owned.filter(Boolean).length;
+    if (count === CARD_TOTAL) {
+      if (storySeen('ending')) return null;
+      return { chapter: ENDING, storyId: 'ending', mode: 'ending', result, blueprint: owned, track: 'ending' };
+    }
+    const missing = CARD_LEVELS.flatMap((id, i) =>
+      owned[i] ? [] : [{ number: i + 1, levelId: id, levelName: getLevel(id)?.name ?? id }],
+    );
+    return { chapter: sealedEnding(count, CARD_TOTAL, missing), mode: 'ending', result, blueprint: owned, track: 'story' };
   }
 
   private pauseGame(): void {

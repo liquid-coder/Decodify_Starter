@@ -31,6 +31,7 @@ Open the printed URL. On Windows PowerShell, use `npm.cmd` if `npm` is blocked b
 | Pause | `Esc` or `P` |
 | Restart level | `R` |
 | Mute / unmute sound | `M` (remembered between visits) |
+| Music on / off | `N` (remembered between visits) |
 | Menus | Arrow keys or `WASD` to choose, `Space` / `Enter` to confirm |
 | Unlock all levels (Level Select) | `U` |
 | Tuning panel | `~` (backtick) |
@@ -38,20 +39,27 @@ Open the printed URL. On Windows PowerShell, use `npm.cmd` if `npm` is blocked b
 
 On touch devices, on-screen buttons appear automatically. Levels that use bits also get a `0|1` flip button.
 
-## Story
+## Story: the Vault heist
 
-Before each level, **ECHO**, a small pixel archivist robot and the last process still awake in the Archive, tells the next chapter. Now and then **NULL**, the glitch that split reality into 0 and 1, cuts in to taunt you.
+NULL, the glitch that split the Archive's reality into 0 and 1, has locked the Archive's core inside **the Vault**. The Vault opens only with **five Cipher Cards**, and NULL hid one in every level. **ECHO**, a small pixel archivist robot and the last process still awake, briefs you before each level on where the next card is hidden. NULL cuts in to taunt you.
 
-| Chapter | Level | What happens |
+| Chapter | Level | Briefing |
 | :--- | :--- | :--- |
-| 1 · Surface Layer | 1-1 | ECHO wakes up, finds you, and warns that something below is eating the Archive's memories |
-| 2 · The Toolkit | 1-2 | You head for the Archive's entrance, and NULL notices you for the first time |
-| 3 · Boot Sector | 2-1 | Inside the Archive, reality is split in two, and ECHO hands you the Bit Flip. First key: **BIT** |
-| 4 · Firewall Corridor | 2-2 | NULL turns the firewall and its Bugs against you. Second key: **BYTE** |
-| 5 · Kernel Climb | 2-3 | You climb to NULL at the top of the kernel. Final key: **DECODE** |
-| Epilogue · Archive Restored | after 2-3 | The word is read, NULL turns out to be one flipped bit, and the Archive is restored |
+| 1 · Surface Layer | 1-1 | ECHO finds you and explains the Vault and the five cards. Card 1 is up high; use the spring |
+| 2 · The Toolkit | 1-2 | Each card reveals part of the Vault blueprint. Card 2 is above the floating platforms |
+| 3 · Boot Sector | 2-1 | ECHO hands you the Bit Flip. Card 3 floats over the flip pit: grab it mid-jump, then flip to land |
+| 4 · Firewall Corridor | 2-2 | NULL's Bugs guard card 4: jump off the pink shelf and flip onto the blue ledge |
+| 5 · Kernel Climb | 2-3 | Card 5 is above the Bug ledge, then the climb to the Vault at the top |
 
-Each chapter plays the first time you reach its level. Lines type out letter by letter: `Space` / `Enter` / click shows the rest of the line or moves to the next one, and `Esc` skips the chapter. The level and its timer stay paused while the story is on screen. Erasing progress on the title screen (`R` twice) makes the story play again from Chapter 1. Portraits are 16×16 pixel art drawn in code (`src/core/storyTextures.ts`). The full script is in `src/data/story.ts`.
+**Two endings.** Finishing 2-3 with **all five cards** opens the Vault for the true ending, *Archive Restored*, where NULL is decoded and turns out to be one flipped bit. Finishing with cards missing gives *The Vault Stays Sealed*: NULL escapes, and ECHO lists exactly which cards are missing and in which levels. Nobody gets stuck: every level can still be finished, but the true ending needs every card.
+
+**Collecting cards:**
+- Found cards are saved right away, so a death afterwards doesn't lose them.
+- A card you already own shows as a faint "OWNED" outline.
+- In a level, the HUD shows `CARD ?` or `CARD n/5`.
+- On Level Select, each level card shows a gold card icon once its Cipher Card is found. The **Vault blueprint** in the top right reveals one strip per card, so you watch the plan come together.
+
+**Story controls:** chapters play the first time you reach a level. Lines type out letter by letter: `Space` / `Enter` / click shows the rest of the line or moves to the next one, and `Esc` skips. The level and its timer stay paused during the story. Pressing `R` twice on the title screen erases progress, cards and seen chapters. Portraits and cards are pixel art drawn in code (`src/core/storyTextures.ts`). The script is in `src/data/story.ts`.
 
 ## Levels
 
@@ -80,12 +88,14 @@ Every World 2 level contains two sets of blocks: **blue 0-blocks** and **pink 1-
 | :--- | :--- | :--- |
 | **Bug** | `enemy.bug` | Crawls a patrol range. When the player is close it flickers, then **blinks up to 3 tiles toward them**. It never blinks into a pit or a wall, and never lands right on top of the player. It can be stomped. |
 | **Firewall** | `hazard.firewall` | A vertical or horizontal laser beam that cycles *off → warning flicker → on*. It burns the player and enemies while on. Timing (`onMs`, `offMs`, `offsetMs`) is set per beam in the JSON, so gates can alternate. |
+| **Cipher Card** | `pickup.card` | One hidden in every level, off the main path. Saved as soon as you take it. All five open the Vault (see Story). |
 | **Decode Packet** | `pickup.packet` | A lettered collectible that must be **decoded in order**: in 2-3 you take D, then E, then C, and so on. Only the next letter glows; later letters are dimmed, and touching one buzzes and tells you which letter to find first. Collect every letter to see "ARCHIVE DECODED" and get **+500** points. The HUD outlines the letter you need next. |
 | **Checkpoint** | `checkpoint` | Touch it to save your position *and your current bit state*. Losing a life sends you back here instead of to the start. |
 | **Oracle** | `npc.oracle` | An NPC that can be AI-powered. See the AI section below. |
 
 ### Polish
-- **Sound:** every sound is synthesised at runtime with WebAudio (coins, packets, flips, hurt, death, checkpoint, level clear, menus). There are no audio files. `M` mutes.
+- **Sound:** every sound is synthesised at runtime with WebAudio (coins, packets, cards, flips, hurt, death, checkpoint, level clear, menus). There are no audio files. `M` mutes.
+- **Music:** a small chiptune sequencer plays a different looping track for the menus, World 1, World 2, story scenes and the true ending (bass, arpeggio, melody, drums), crossfading between screens. It's all generated in code with no music files. `N` toggles music only.
 - **HUD:** packet letter slots, a death counter, a level timer, the BIT state pill (only in levels that use bits) and a glitch flash on every flip.
 - **Best times:** each level saves your best clear time. Level Select shows your best score and time, and the result screen shows time, packets, coins, deaths and a "NEW BEST TIME!" banner.
 - **New look:** a glitch-style title screen and a dark "archive" theme for World 2. All art is drawn in code.
@@ -128,6 +138,11 @@ src/
   audio/sfx.ts               WebAudio sound effects
   systems/LevelClock.ts      level timer + best times
   ui/menuKeys.ts             menu keyboard fix
+  audio/music.ts             chiptune music sequencer and tracks
+  data/story.ts, cards.ts    story script, endings, Cipher Card list
+  scenes/StoryScene.ts       dialogue scene with pixel portraits
+  entities/CipherCard.ts     hidden keycard pickup
+  ui/VaultBlueprint.ts       Vault blueprint revealed by cards
   levels/world2/             2-1, 2-2, 2-3 level JSON
 scripts/build-world2.py      generator used to lay out World 2 maps
 tests/unit/                  bitSwitch, oracle, archiveRules tests
@@ -146,7 +161,7 @@ This runs the Decodify name check, the secret scan, level validation, the typech
 ## Asset credits
 
 - **Art:** all graphics are drawn in code with Phaser Graphics. The starter's textures are in `src/core/textures.ts`, and our new ones are in `bitTextures.ts` and `archiveTextures.ts`. No external images are used.
-- **Audio:** all sounds are synthesised at runtime with the Web Audio API in `src/audio/sfx.ts`. No audio files are used.
+- **Audio:** all sound effects (`src/audio/sfx.ts`) and music (`src/audio/music.ts`, composed for this game) are synthesised at runtime with the Web Audio API. No audio files are used.
 - **Fonts:** browser default monospace and sans-serif fonts only.
 - **Engine and libraries:** [Phaser 3.90](https://phaser.io) (MIT), Vite, TypeScript, Vitest.
 - **Base game:** the Decodify starter kit by the Decode December organisers.

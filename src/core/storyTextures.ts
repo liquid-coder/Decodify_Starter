@@ -17,6 +17,7 @@ const PALETTE: Record<string, number> = {
   p: 0x8a1f78, // NULL outline / static
   m: 0xff4fd8, // NULL body
   r: 0xff2a4a, // NULL eyes
+  g: 0xf2b630, // card gold
 };
 
 const ECHO = [
@@ -59,26 +60,59 @@ const NULL = [
 
 const GRIDS: Record<Speaker, string[]> = { echo: ECHO, null: NULL };
 
+/** Cipher Card: a gold keycard with a chip, 12x16. */
+const CARD = [
+  '.oooooooooo.',
+  'oggggggggggo',
+  'ogyyyyyyyygo',
+  'ogyooooooygo',
+  'ogyoccccoygo',
+  'ogyocwwcoygo',
+  'ogyocwwcoygo',
+  'ogyoccccoygo',
+  'ogyooooooygo',
+  'ogyyyyyyyygo',
+  'oggggggggggo',
+  'ogokokokokgo',
+  'oggggggggggo',
+  'ogkkkkkkkkgo',
+  'oggggggggggo',
+  '.oooooooooo.',
+];
+
+export const CARD_TEX = 'cipher-card';
+
 export const PORTRAIT_SIZE = 16;
 
 export function portraitKey(speaker: Speaker): string {
   return `story-portrait-${speaker}`;
 }
 
+function drawGrid(scene: Phaser.Scene, key: string, grid: string[]): void {
+  if (scene.textures.exists(key)) return;
+  const width = grid[0]?.length ?? 0;
+  const g = scene.make.graphics({ x: 0, y: 0 }, false);
+  grid.forEach((row, y) => {
+    for (let x = 0; x < width; x += 1) {
+      const color = PALETTE[row[x] ?? '.'];
+      if (color === undefined) continue;
+      g.fillStyle(color, 1);
+      g.fillRect(x, y, 1, 1);
+    }
+  });
+  g.generateTexture(key, width, grid.length);
+  g.destroy();
+}
+
+/** Draws the card texture once and returns its key. */
+export function createCardTexture(scene: Phaser.Scene): string {
+  drawGrid(scene, CARD_TEX, CARD);
+  return CARD_TEX;
+}
+
 export function createStoryTextures(scene: Phaser.Scene): void {
+  createCardTexture(scene);
   for (const speaker of Object.keys(GRIDS) as Speaker[]) {
-    const key = portraitKey(speaker);
-    if (scene.textures.exists(key)) continue;
-    const g = scene.make.graphics({ x: 0, y: 0 }, false);
-    GRIDS[speaker].forEach((row, y) => {
-      for (let x = 0; x < PORTRAIT_SIZE; x += 1) {
-        const color = PALETTE[row[x] ?? '.'];
-        if (color === undefined) continue;
-        g.fillStyle(color, 1);
-        g.fillRect(x, y, 1, 1);
-      }
-    });
-    g.generateTexture(key, PORTRAIT_SIZE, PORTRAIT_SIZE);
-    g.destroy();
+    drawGrid(scene, portraitKey(speaker), GRIDS[speaker]);
   }
 }

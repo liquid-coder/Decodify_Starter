@@ -9,6 +9,7 @@ import { Bug } from '@/entities/enemies/Bug';
 import { Checkpoint } from '@/entities/Checkpoint';
 import { Firewall } from '@/entities/Firewall';
 import { Packet } from '@/entities/Packet';
+import { CipherCard } from '@/entities/CipherCard';
 import { parseFirewallTiming } from '@/utils/archiveRules';
 
 /**
@@ -89,6 +90,9 @@ registerEntity('pickup.packet', (scene, spec) => {
 
 // Checkpoint terminal: respawn point (keeps your Bit Flip state).
 registerEntity('checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
+
+// Cipher Card: one hidden per level; all five open the Vault (true ending).
+registerEntity('pickup.card', (scene, spec) => new CipherCard(scene, spec.x, spec.y));
 
 // TODO(workshop): register your enemy here (challenge 2).
 // TODO(workshop): register your collectible here (challenge 6).

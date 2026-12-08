@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { runStats } from '@/ai/runStats';
 import { sfx } from '@/audio/sfx';
+import { CARD_LEVELS, CARD_TOTAL, cardNumber } from '@/data/cards';
+import { createCardTexture } from '@/core/storyTextures';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { BIT_COLORS } from '@/core/bitTextures';
 import { bus } from '@/core/EventBus';
@@ -119,6 +121,7 @@ export class HudScene extends Phaser.Scene {
       });
 
     if (level && levelUsesBits(level)) this.createBitPill();
+    if (cardNumber(this.levelId) > 0) this.createCardBadge();
 
     this.glitch = this.add.graphics().setDepth(DEPTH.hud - 2).setScrollFactor(0);
 
@@ -147,6 +150,7 @@ export class HudScene extends Phaser.Scene {
       bus.on('toast', ({ text }) => this.showToast(text)),
       bus.on('packet:collected', ({ count }) => this.fillSlot(count - 1)),
       bus.on('packet:locked', () => this.flashNextSlot()),
+      bus.on('card:collected', () => this.setCardBadge(true, true)),
       bus.on('bit:flipped', ({ state }) => this.onFlip(state)),
       bus.on('bit:blocked', () => this.onBlocked()),
       bus.on('level:complete', ({ levelId }) => this.onComplete(levelId)),
@@ -247,6 +251,30 @@ export class HudScene extends Phaser.Scene {
   }
 
   /* ------------------------------------------------------------ bit flip */
+
+  /* --------------------------------------------------------- cipher card */
+
+  private cardIcon?: Phaser.GameObjects.Image;
+  private cardText?: Phaser.GameObjects.Text;
+
+  /** Right side, under the lives: is this level's Cipher Card found yet? */
+  private createCardBadge(): void {
+    this.cardIcon = this.add.image(GAME.WIDTH - 86, 62, createCardTexture(this)).setDepth(DEPTH.hud);
+    this.cardText = this.add
+      .text(GAME.WIDTH - 74, 62, '', { fontFamily: GAME.MONO, fontSize: '11px', color: '#9fb4cc' })
+      .setOrigin(0, 0.5)
+      .setDepth(DEPTH.hud);
+    this.setCardBadge(save.hasCard(this.levelId), false);
+  }
+
+  private setCardBadge(found: boolean, animate: boolean): void {
+    if (!this.cardIcon || !this.cardText) return;
+    this.cardIcon.setAlpha(found ? 1 : 0.3).setTint(found ? 0xffffff : 0x8a97b4);
+    this.cardText
+      .setText(found ? `CARD ${save.cardCount(CARD_LEVELS)}/${CARD_TOTAL}` : 'CARD ?')
+      .setColor(found ? '#ffd166' : '#9fb4cc');
+    if (animate) this.tweens.add({ targets: this.cardIcon, scale: 2, duration: 160, yoyo: true, repeat: 1 });
+  }
 
   private createBitPill(): void {
     this.bitBox = this.add.rectangle(0, 0, 58, 22, BIT_COLORS[0].hex, 1).setStrokeStyle(2, 0xffffff, 0.6);

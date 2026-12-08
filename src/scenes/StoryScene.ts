@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { music, type TrackName } from '@/audio/music';
 import { sfx } from '@/audio/sfx';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { createStoryTextures, PORTRAIT_SIZE, portraitKey } from '@/core/storyTextures';
@@ -6,17 +7,24 @@ import { markStorySeen, SPEAKERS, type StoryChapter } from '@/data/story';
 import { input } from '@/systems/InputManager';
 import type { RunResult } from '@/types';
 import { onMenuKeys } from '@/ui/menuKeys';
+import { drawVaultBlueprint } from '@/ui/VaultBlueprint';
 
 export interface StorySceneData {
   chapter: StoryChapter;
-  /** Id stored as "seen" when the chapter ends ('2-1', 'ending', ...). */
-  storyId: string;
+  /** Id stored as "seen" when the chapter ends ('2-1', 'ending', ...). Omit to replay every time. */
+  storyId?: string;
   /**
    * 'intro' runs over the frozen level and resumes it.
    * 'ending' runs full screen and then shows the result screen.
    */
   mode: 'intro' | 'ending';
   result?: RunResult;
+  /** Track to return to when an intro ends. */
+  resumeTrack?: TrackName;
+  /** Music for this chapter (defaults: 'story' for intros, 'ending' for endings). */
+  track?: TrackName;
+  /** Ending only: which Cipher Cards are owned, drawn as the Vault blueprint. */
+  blueprint?: boolean[];
 }
 
 /** Milliseconds per typed character. */
@@ -55,6 +63,7 @@ export class StoryScene extends Phaser.Scene {
     this.index = 0;
     this.done = false;
     createStoryTextures(this);
+    music.play(data.track ?? (data.mode === 'ending' ? 'ending' : 'story'));
     input.clearTransient();
 
     if (data.mode === 'intro') {
@@ -65,6 +74,7 @@ export class StoryScene extends Phaser.Scene {
 
     this.drawBackdrop();
     this.drawHeading();
+    if (data.blueprint) drawVaultBlueprint(this, GAME.WIDTH / 2 - 120, 176, 240, 92, data.blueprint).setDepth(DEPTH.overlay);
     this.drawBox();
 
     onMenuKeys(this, { confirm: () => this.advance() });
@@ -257,11 +267,12 @@ export class StoryScene extends Phaser.Scene {
     if (this.done) return;
     this.done = true;
     this.typeTimer?.remove();
-    markStorySeen(this.story.storyId);
+    if (this.story.storyId) markStorySeen(this.story.storyId);
     sfx.play('confirm');
     input.clearTransient();
 
     if (this.story.mode === 'intro') {
+      if (this.story.resumeTrack) music.play(this.story.resumeTrack);
       this.scene.resume(SCENES.GAME);
       this.scene.stop();
       return;
