@@ -1,126 +1,145 @@
-# Decodify: Decode December Online Preliminary Starter
+# Decodify: Corrupted Archive
 
-Decodify is a 2D Phaser 3 + TypeScript platformer starter kit for the **Decode December: Online Preliminary Hackathon** (5 hours, top 50 teams qualify for the Onsite Final).
+**Decodify** is a 2D platformer built with Phaser 3 and TypeScript for the **Decode December: Online Preliminary Hackathon**. We started from the Decodify starter kit and added a second world, **the Corrupted Archive**. It has a reality-flipping core mechanic, new enemies and hazards, collectible decode packets, checkpoints, sound, a level timer and an AI Oracle that still works when the AI is offline.
 
-Two levels, three lives, coins, stompable enemies, springs, moving platforms, NPCs with dialogue, a level validator, and a live physics tuning panel already work out of the box. Every feature is either JSON data or a small module you can extend.
+> The archive is corrupted. Only one bit can be real at a time. Flip it, climb it, decode it.
 
-## Prerequisites and quickstart
+## Quickstart
 
-Install **Node 22.12+ LTS** before the hackathon starts (`node -v` to verify).
+Install **Node 22.12+**, then:
 
 ```bash
 npm install
 npm run dev
 ```
 
-On Windows PowerShell, if `npm` fails with a script execution policy error, run `npm.cmd` (or use Command Prompt or Git Bash). Open the printed URL, press Enter twice, and play.
+Open the printed URL. On Windows PowerShell, use `npm.cmd` if `npm` is blocked by the script execution policy.
 
-## Keep the name
-
-The game must remain named **Decodify** across the title screen, browser tab (`index.html`), this README heading, and `package.json`. Change the levels, hero, story, mechanics, art, and audio, but keep the name so judging compares every team against the same baseline.
+**Judges:** on Level Select, press **`U`** to unlock every level.
 
 ## Controls
 
 | Action | Keys |
 | :--- | :--- |
 | Move | `A` / `D` or Left / Right |
-| Jump | `Space`, `W`, `Z`, or Up |
+| Jump | `Space`, `W`, `Z` or Up (hold for a higher jump) |
+| **Bit Flip** | **`X`** or `J` |
+| Talk to an NPC | walk up to it |
 | Pause | `Esc` or `P` |
 | Restart level | `R` |
+| Mute / unmute sound | `M` (remembered between visits) |
+| Menus | Arrow keys or `WASD` to choose, `Space` / `Enter` to confirm |
 | Unlock all levels (Level Select) | `U` |
 | Tuning panel | `~` (backtick) |
 | Erase saved progress | `R` twice on the title screen |
 
-Touch devices get on-screen controls automatically. The base game ships silent on purpose; adding sound and music is [Challenge 11](docs/CHALLENGES.md#challenge-11--give-it-a-voice).
+On touch devices, on-screen buttons appear automatically. Levels that use bits also get a `0|1` flip button.
 
-## Hackathon rules and judging
+## Levels
 
-- **Time and cutoff:** 5 hours. The top 50 teams qualify for the Onsite Final.
-- **AI coding assistants:** Cursor, Copilot, Claude, Codex, and similar tools are allowed. Test and understand every change you submit.
-- **Originality rule:** Copying tutorial examples from [docs/CHALLENGES.md](docs/CHALLENGES.md) (`Bouncer`, `Gem`, `npc.keeper`) unchanged only meets the minimum `R3`/`R4` baseline. High Creativity scores require original mechanics, enemies, level design, or visual identity.
-- **Deliverables:** Your GitHub repository (or project folder), a **2 to 5 minute demo or explanatory video** showing your changes and gameplay, and a short change summary in your README (plus offline AI proof if you implement the AI track; a live URL is optional).
+| Level | Name | What it teaches |
+| :--- | :--- | :--- |
+| 1-1 | First Steps | Original starter level: run, jump, coins, stomp |
+| 1-2 | The Toolkit | Original starter level: springs, moving platforms, NPCs |
+| **2-1** | **Boot Sector** | Bit Flip basics: flip to cross bridges, walk through walls and flip in mid-air over a pit. Has a hidden ledge. Packets **B-I-T** |
+| **2-2** | **Firewall Corridor** | Timed firewall beams (one gate, alternating double gates, a ceiling laser), Bug enemies and a crusher shelf. Packets **B-Y-T-E** |
+| **2-3** | **Kernel Climb** | A 42-tile vertical climb over spikes: chained mid-air flips, a spring launch through a laser and two checkpoints. Packets **D-E-C-O-D-E** |
 
-### Scoring rubric (100% Base + Up to 15% Bonus)
+World 2 unlocks after World 1, and each level unlocks the next one.
 
-| Criterion | Weight | What judges look for |
-| :--- | :---: | :--- |
-| Gameplay and Fun | 30% | Playable, readable, fair progression, enjoyable for a first-time player |
-| Technical Execution | 25% | Clean data-driven code, zero console errors, passes `npm run check` |
-| Creativity and Identity | 25% | Original mechanics, enemies, level ideas, art, or theme |
-| Craft and Polish | 20% | Controls, visual readability, juice, feedback, audio |
-| AI Integration (Optional Bonus) | Up to +15% | Runtime AI feature (dialogue, levels, cast) with graceful offline fallback |
+## New mechanics and entities
 
-A strong non-AI game competes at full 100% weight. If you add AI, the game must still boot and finish with the AI gateway switched off.
+### Bit Flip (core mechanic)
+Every World 2 level contains two sets of blocks: **blue 0-blocks** and **pink 1-blocks**. Only one set is solid at a time; the other is a faint ghost you pass through. Press **X** to swap them.
+- You can flip in mid-air, so you can jump off one colour and land on the other.
+- The game refuses a flip that would put solid blocks inside you. The HUD pill shakes and a low buzz plays.
+- Enemies standing where blocks reappear are crushed. 2-2 uses this as a trap for Bugs.
+- A short cooldown (180 ms) stops accidental double flips. The two flip directions have different sounds, so you can hear which set is solid.
 
-## What is in the box
+### Entities
 
-- **1-1 "First Steps"** and **1-2 "The Toolkit"**, plus `_template.json` for new levels.
-- **Procedural canvas art** in `src/core/textures.ts`, plus ready-to-load PNG examples in `public/assets/`.
-- **Live tuning panel** (`~`) to adjust gravity, jump height, and acceleration during play.
-- **Level validator** (`npm run validate`) checking ragged maps, unknown legend characters, spawns inside walls, and missing goals.
-- **Unit and E2E tests** via Vitest and Playwright (`tests/`).
-- **Optional AI seam** in `src/ai/client.ts` (`ask`, `askJson`, `askLines`, `25 s` timeout) wired through Vite's `/llm` dev proxy for FreeLLMAPI or any OpenAI-compatible `/v1` endpoint. Read [docs/AI.md](docs/AI.md) before using it.
+| Entity | Level JSON type | Behaviour |
+| :--- | :--- | :--- |
+| **Bug** | `enemy.bug` | Crawls a patrol range. When the player is close it flickers, then **blinks up to 3 tiles toward them**. It never blinks into a pit or a wall, and never lands right on top of the player. It can be stomped. |
+| **Firewall** | `hazard.firewall` | A vertical or horizontal laser beam that cycles *off → warning flicker → on*. It burns the player and enemies while on. Timing (`onMs`, `offMs`, `offsetMs`) is set per beam in the JSON, so gates can alternate. |
+| **Decode Packet** | `pickup.packet` | A lettered collectible. Collect every letter in a level to see "ARCHIVE DECODED" and get **+500** points. The HUD shows which letters you still need. |
+| **Checkpoint** | `checkpoint` | Touch it to save your position *and your current bit state*. Losing a life sends you back here instead of to the start. |
+| **Oracle** | `npc.oracle` | An NPC that can be AI-powered. See the AI section below. |
 
-## Project map
+### Polish
+- **Sound:** every sound is synthesised at runtime with WebAudio (coins, packets, flips, hurt, death, checkpoint, level clear, menus). There are no audio files. `M` mutes.
+- **HUD:** packet letter slots, a death counter, a level timer, the BIT state pill (only in levels that use bits) and a glitch flash on every flip.
+- **Best times:** each level saves your best clear time. Level Select shows your best score and time, and the result screen shows time, packets, coins, deaths and a "NEW BEST TIME!" banner.
+- **New look:** a glitch-style title screen and a dark "archive" theme for World 2. All art is drawn in code.
+
+## AI integration (bonus) and offline behaviour
+
+The **Oracle** NPC and the death hints use the optional AI client in `src/ai/client.ts`. This client talks to an OpenAI-compatible endpoint through Vite's `/llm` proxy.
+
+**With AI online:**
+- The game records where you die in each level (`src/ai/runStats.ts`). On your **2nd death in a level, and every 2nd death after that**, the Oracle sends the model a short summary: level name, death count, causes and the spot where you keep dying. It shows the model's tip in the HUD.
+- When you talk to the Oracle after dying, its lines are written by the model and refer to your run. Its tag reads **"◆ AI LINK"**.
+- Model output is cleaned before it is shown: short lines, no markup, a limited number of lines (`sanitizeLines` in `src/ai/oracle.ts`).
+
+**With AI offline (the default, and fully supported):**
+- If a request fails or the 25 s timeout runs out, the Oracle falls back to **local hints generated from the same run data**, picked from how you died, for example "Falling? Flip mid-jump so the next blocks catch you." or "Hazards keep a rhythm. Watch one cycle, then go." Its tag reads **"◇ OFFLINE CACHE"**. The fallback appears within 3 seconds, so the player never waits on the network.
+- After one failure, the Oracle stops sending requests for 45 seconds, so an offline game doesn't make a network call on every death.
+- With zero deaths, the Oracle just says its written level lines.
+- Every level can be started and finished with the AI gateway turned off. No AI call blocks the game.
+
+**Setup (optional):** copy `.env.example` to `.env.local` and point it at your gateway (for example a local FreeLLMAPI on `http://localhost:3001`). No keys are stored in `src/`, and `.env.local` is git-ignored.
+
+## Starter bugs we fixed
+
+| Bug | Fix |
+| :--- | :--- |
+| Springs launched you only a small hop: releasing jump cut the spring's upward speed as if it were a normal jump | `Player.springBounce()` now marks the jump cut as done, so springs launch at full height |
+| Arrow keys and Space did nothing on the Title and Level Select screens: `InputManager` blocks those keys to stop page scrolling, and Phaser then ignores them | `src/ui/menuKeys.ts` listens for menu keys on the window directly |
+| Level Select cards overlapped once a second world existed | Rows are now laid out to fit the screen, with Up/Down to move between worlds |
+
+## Project map (new files)
 
 ```text
 src/
-  main.ts                 Phaser config + scene list
-  types.ts                shared, Phaser-free data types
-  ai/client.ts            optional OpenAI-compatible client (unused by default)
-  config/                 game size, depth, physics tuning, themes
-  core/                   event bus, entity registry, procedural art, animations
-  content/                hero spec + custom entity registrations
-  data/legend.ts          map character -> tile kind rules
-  entities/               Player, Enemy, Walker, Coin, Npc, Goal, MovingPlatform
-  levels/                 worlds.ts + world1/*.json
-  scenes/                 Boot, Title, LevelSelect, Game, HUD, Pause, Result
-  systems/                input, save, run state, level builder
-  ui/                     Button, TuningPanel, TouchControls
-  utils/                  math, level validation
-public/
-  assets/                 custom character PNGs
-  audio/                  optional sound files (Challenge 11)
-scripts/
-  validate-levels.ts      level JSON validator
-  verify-submission.ts    one-command pre-submission check (npm run check)
-docs/                     CHALLENGES.md, CHARACTERS.md, AI.md, EXTENDING.md, LEVEL_FORMAT.md, TUNING.md, ASSETS.md, Decodify_Problem_Statement.pdf
+  systems/BitSwitch.ts       flip rules: cooldown, crush check
+  core/bitTextures.ts        0/1 block art
+  core/archiveTextures.ts    Bug, Firewall, Packet, Checkpoint art
+  utils/archiveRules.ts      firewall timing, Bug blink targeting (pure, unit tested)
+  entities/                  Bug, Firewall, Packet, Checkpoint, OracleNpc
+  ai/runStats.ts, oracle.ts  death tracking, AI prompt, sanitising, offline fallback
+  audio/sfx.ts               WebAudio sound effects
+  systems/LevelClock.ts      level timer + best times
+  ui/menuKeys.ts             menu keyboard fix
+  levels/world2/             2-1, 2-2, 2-3 level JSON
+scripts/build-world2.py      generator used to lay out World 2 maps
+tests/unit/                  bitSwitch, oracle, archiveRules tests
 ```
 
-## Common tasks
+New tiles (`bit0`, `bit1`) are documented in [docs/LEVEL_FORMAT.md](docs/LEVEL_FORMAT.md), and `npm run validate` checks them (for example, it rejects a spawn point inside a solid 0-block).
 
-| I want to... | Do this |
+## Checks
+
+```bash
+npm run check
+```
+
+This runs the Decodify name check, the secret scan, level validation, the typecheck, the unit tests and the production build. All of them pass.
+
+## Asset credits
+
+- **Art:** all graphics are drawn in code with Phaser Graphics. The starter's textures are in `src/core/textures.ts`, and our new ones are in `bitTextures.ts` and `archiveTextures.ts`. No external images are used.
+- **Audio:** all sounds are synthesised at runtime with the Web Audio API in `src/audio/sfx.ts`. No audio files are used.
+- **Fonts:** browser default monospace and sans-serif fonts only.
+- **Engine and libraries:** [Phaser 3.90](https://phaser.io) (MIT), Vite, TypeScript, Vitest.
+- **Base game:** the Decodify starter kit by the Decode December organisers.
+
+## Team
+
+| Member | Part |
 | :--- | :--- |
-| Draw a character | Put art in `public/assets/`, load in `PreloadScene`, point a texture key at it |
-| Change the hero's look | Draw a 256x32 sheet and point `PLAYER_SPEC.texture` at it |
-| Change how the hero moves | Subclass `Player` and return it from `createPlayer` |
-| Add an NPC | Add `"type": "npc.keeper"` in level JSON, or register a type in `src/content/index.ts` |
-| Add an enemy | Copy `Walker`, change `tick()`, register in `src/content/index.ts` |
-| Add a level | Copy `_template.json`, import and add it in `src/levels/worlds.ts` |
-| Change physics feel | Press `~` and tune live, then copy values into `src/config/physics.ts` |
-| Add sound | Follow [CHALLENGES.md](docs/CHALLENGES.md#challenge-11--give-it-a-voice) |
-| Add runtime AI (Bonus) | Follow [docs/AI.md](docs/AI.md) |
+| Rahat | Bit Flip mechanic, checkpoints and respawn, AI Oracle, integration |
+| Fardeen | Bug, Firewall, Decode Packet and Checkpoint entities and their art |
+| Sahhil | World 2 level design (2-1, 2-2, 2-3) and archive theme |
+| Mushfique | Sound, HUD, level timer and best times, menus, result screen |
 
-## Scripts and submission check
-
-Run `npm run check` before submitting. It verifies that the `Decodify` name is intact, checks `src/` for hardcoded API keys, and runs `validate`, `typecheck`, `test`, and `build`.
-
-| Command | What it does |
-| :--- | :--- |
-| `npm run dev` | Start Vite dev server with hot reload |
-| `npm run check` | Run Decodify identity check, secret scan, `validate`, `typecheck`, `test`, and `build` |
-| `npm run build` | Type-check and build static files into `dist/` |
-| `npm run preview` | Serve the production build locally |
-| `npm run typecheck` | Run `tsc --noEmit` |
-| `npm test` | Run Vitest unit tests |
-| `npm run test:e2e` | Run Playwright smoke test (`npx playwright install chromium` once) |
-| `npm run validate` | Validate every level JSON |
-| `npm run format` | Run Prettier across the project |
-
-## Deploying (optional)
-
-`vite.config.ts` sets `base: './'`, so `dist/` works on Vercel, Netlify, or GitHub Pages. Never commit `.env.local` or put real provider keys in `VITE_` variables.
-
-## Note for organizers and judges
-
-Read [docs/Decodify_Problem_Statement.pdf](docs/Decodify_Problem_Statement.pdf) and [docs/CHALLENGES.md](docs/CHALLENGES.md) before kickoff. On Level Select, press **`U`** to unlock every level in a team's build immediately so you can reach custom levels in seconds.
+AI coding assistants were used during development. Every change was tested in game and by `npm run check`.
